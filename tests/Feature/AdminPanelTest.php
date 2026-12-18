@@ -1,0 +1,238 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CameraStatus;
+use App\Filament\Resources\Cameras\Pages\CreateCamera;
+use App\Filament\Resources\Cameras\Pages\EditCamera;
+use App\Filament\Resources\Cameras\Pages\ListCameras;
+use App\Filament\Resources\CameraSubmissions\Pages\ListCameraSubmissions;
+use App\Filament\Resources\Users\Pages\ListUsers;
+use App\Models\Camera;
+use App\Models\CameraChange;
+use App\Models\CameraSubmission;
+use App\Models\User;
+use Livewire\Livewire;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AdminPanelTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PAGES = ['/admin', '/admin/camera-submissions', '/admin/cameras', '/admin/users'];
+
+    public function test_guests_are_sent_to_the_site_sign_in(): void
+    {
+        foreach (self::PAGES as $page) {
+            $this->get($page)->assertRedirect(route('sign-in'));
+        }
+        $this->get('/admin/login')->assertNotFound();
+    }
+
+    public function test_ordinary_users_are_refused(): void
+    {
+        $user = User::factory()->create();
+        foreach (self::PAGES as $page) {
+            $this->actingAs($user)->get($page)->assertForbidden();
+        }
+    }
+
+    public function test_admins_can_open_every_section(): void
+    {
+        $admin = User::factory()->admin()->create();
+        foreach (self::PAGES as $page) {
+            $this->actingAs($admin)->get($page)->assertOk();
+        }
+    }
+
+    private function admin(): User
+    {
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin);
+
+        return $admin;
+    }
+
+    public function test_the_dashboard_shows_the_counts(): void
+    {
+        $this->admin();
+        CameraSubmission::factory()->count(3)->create();
+        Camera::factory()->count(2)->create(['status' => CameraStatus::Destroyed]);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Pending submissions')->assertSee('Cameras')->assertSee('Users')->assertSee('Last camera change');
+    }
+
+    public function test_no_admin_page_offers_to_create_submissions_or_users(): void
+    {
+        $this->admin();
+
+        $this->get('/admin/camera-submissions/create')->assertNotFound();
+        $this->get('/admin/users/create')->assertNotFound();
+    }
+
+    public function test_the_queue_shows_pending_submissions_first(): void
+    {
+        $this->admin();
+        $pending = CameraSubmission::factory()->create();
+        $done = CameraSubmission::factory()->create(['state' => 'rejected', 'review_note' => 'no']);
+
+        Livewire::test(ListCameraSubmissions::class)
+            ->assertCanSeeTableRecords([$pending])
+            ->assertCanNotSeeTableRecords([$done])
+            ->removeTableFilter('state')
+            ->assertCanSeeTableRecords([$pending, $done]);
+    }
+
+    public function test_approving_from_the_queue_changes_the_camera(): void
+    {
+        $admin = $this->admin();
+        $camera = Camera::factory()->create(['status' => CameraStatus::Live]);
+        $s = CameraSubmission::factory()->create(['type' => 'update', 'camera_id' => $camera->id, 'proposed' => ['status' => 'destroyed']]);
+
+        Livewire::test(ListCameraSubmissions::class)->callTableAction('approve', $s)->assertHasNoTableActionErrors();
+
+        $this->assertSame('approved', $s->fresh()->state);
+        $this->assertSame($admin->id, $s->fresh()->reviewed_by);
+        $this->assertSame(CameraStatus::Destroyed, $camera->fresh()->status);
+    }
+
+    public function test_rejecting_needs_a_reason(): void
+    {
+        $this->admin();
+        $s = CameraSubmission::factory()->create();
+
+        Livewire::test(ListCameraSubmissions::class)
+            ->callTableAction('reject', $s, data: ['review_note' => ''])
+            ->assertHasTableActionErrors(['review_note' => 'required']);
+        $this->assertSame('pending', $s->fresh()->state);
+
+        Livewire::test(ListCameraSubmissions::class)
+            ->callTableAction('reject', $s, data: ['review_note' => 'Could not find it'])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('rejected', $s->fresh()->state);
+        $this->assertSame('Could not find it', $s->fresh()->review_note);
+    }
+
+    public function test_a_refused_approval_shows_a_message_and_changes_nothing(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create(['status' => CameraStatus::Removed]);
+        $s = CameraSubmission::factory()->create(['type' => 'update', 'camera_id' => $camera->id, 'proposed' => ['status' => 'live']]);
+
+        Livewire::test(ListCameraSubmissions::class)->callTableAction('approve', $s)->assertNotified();
+
+        $this->assertSame('pending', $s->fresh()->state);
+        $this->assertSame(CameraStatus::Removed, $camera->fresh()->status);
+    }
+
+    public function test_reviewed_submissions_cannot_be_reviewed_again(): void
+    {
+        $this->admin();
+        $s = CameraSubmission::factory()->create(['state' => 'approved']);
+
+        Livewire::test(ListCameraSubmissions::class)
+            ->removeTableFilter('state')
+            ->assertTableActionHidden('approve', $s)
+            ->assertTableActionHidden('reject', $s);
+    }
+
+    public function test_editing_a_camera_records_history_and_protects_it_from_reimport(): void
+    {
+        $admin = $this->admin();
+        $camera = Camera::factory()->create(['status' => CameraStatus::Live, 'lat' => 51.5, 'lng' => -0.1]);
+
+        Livewire::test(EditCamera::class, ['record' => $camera->getRouteKey()])
+            ->fillForm(['status' => 'destroyed', 'lat' => 51.5005])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $camera->refresh();
+        $this->assertSame(CameraStatus::Destroyed, $camera->status);
+        $this->assertSame(51.5005, $camera->lat);
+        $this->assertTrue($camera->locally_modified);
+
+        $change = CameraChange::sole();
+        $this->assertSame($admin->id, $change->user_id);
+        $this->assertNull($change->submission_id);
+        $this->assertSame('live', $change->before['status']);
+        $this->assertSame('destroyed', $change->after['status']);
+    }
+
+    public function test_saving_a_camera_without_changes_records_nothing(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create();
+
+        Livewire::test(EditCamera::class, ['record' => $camera->getRouteKey()])->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame(0, CameraChange::count());
+        $this->assertFalse($camera->fresh()->locally_modified);
+    }
+
+    public function test_a_camera_position_must_be_inside_the_covered_area(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create();
+
+        Livewire::test(EditCamera::class, ['record' => $camera->getRouteKey()])
+            ->fillForm(['lat' => 53.48])
+            ->call('save')
+            ->assertHasFormErrors(['lat']);
+    }
+
+    public function test_an_admin_can_add_a_camera(): void
+    {
+        $admin = $this->admin();
+
+        Livewire::test(CreateCamera::class)
+            ->fillForm(['lat' => 51.5, 'lng' => -0.12, 'status' => 'live', 'mount' => 'pole'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $camera = Camera::sole();
+        $this->assertSame('community', $camera->source);
+        $this->assertTrue($camera->locally_modified);
+        $this->assertSame($admin->id, CameraChange::sole()->user_id);
+        $this->assertNull(CameraChange::sole()->before);
+    }
+
+    public function test_mark_removed_hides_a_camera_from_the_planner(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create();
+
+        Livewire::test(ListCameras::class)->callTableAction('markRemoved', $camera);
+
+        $this->assertSame(CameraStatus::Removed, $camera->fresh()->status);
+        $this->assertTrue($camera->fresh()->locally_modified);
+        $this->assertSame(1, CameraChange::count());
+        $this->assertSame([], $this->getJson(route('api.cameras'))->json('cameras'));
+    }
+
+    public function test_users_can_be_banned_and_promoted(): void
+    {
+        $this->admin();
+        $user = User::factory()->create();
+
+        Livewire::test(ListUsers::class)->callTableAction('ban', $user);
+        $this->assertTrue($user->fresh()->isBanned());
+        Livewire::test(ListUsers::class)->callTableAction('unban', $user);
+        $this->assertFalse($user->fresh()->isBanned());
+
+        Livewire::test(ListUsers::class)->callTableAction('makeAdmin', $user);
+        $this->assertTrue($user->fresh()->isAdmin());
+        Livewire::test(ListUsers::class)->callTableAction('removeAdmin', $user);
+        $this->assertFalse($user->fresh()->isAdmin());
+    }
+
+    public function test_an_admin_cannot_ban_or_demote_themself(): void
+    {
+        $admin = $this->admin();
+
+        Livewire::test(ListUsers::class)
+            ->assertTableActionHidden('ban', $admin)
+            ->assertTableActionHidden('removeAdmin', $admin);
+    }
+}

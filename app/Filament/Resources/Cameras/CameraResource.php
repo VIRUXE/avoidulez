@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Filament\Resources\Cameras;
+
+use App\Enums\CameraStatus;
+use App\Filament\Resources\Cameras\Pages\CreateCamera;
+use App\Filament\Resources\Cameras\Pages\EditCamera;
+use App\Filament\Resources\Cameras\Pages\ListCameras;
+use App\Models\Camera;
+use App\Services\Cameras\CameraEditor;
+use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Table;
+
+class CameraResource extends Resource
+{
+    protected static ?string $model = Camera::class;
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedVideoCamera;
+
+    protected static ?int $navigationSort = 2;
+
+    public static function form(Schema $schema): Schema
+    {
+        [$minLng, $minLat, $maxLng, $maxLat] = config('cameras.bbox');
+
+        return $schema->components([
+            TextInput::make('lat')->label('Latitude')->required()->numeric()->minValue($minLat)->maxValue($maxLat)
+                ->helperText('Right-click a spot in Google Maps to copy its coordinates.'),
+            TextInput::make('lng')->label('Longitude')->required()->numeric()->minValue($minLng)->maxValue($maxLng),
+            Select::make('status')->required()->native(false)
+                ->options(collect(CameraStatus::cases())->mapWithKeys(fn (CameraStatus $s) => [$s->value => $s->label()]))
+                ->helperText('Live and Unknown are always avoided. Obscured and Destroyed are routed past with a caution. Removed disappears from the map.'),
+            Select::make('mount')->native(false)
+                ->options(['traf' => 'Traffic lights', 'pole' => 'Own pole', 'high' => 'High mast or gantry', 'other' => 'Other']),
+            TextInput::make('bearing')->label('Facing (compass bearing)')->integer()->minValue(0)->maxValue(359),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('id', 'desc')
+            ->columns([
+                TextColumn::make('id')->sortable()->searchable(),
+                TextColumn::make('source_ref')->label('Juliemaps #')->sortable()->searchable()->placeholder('—'),
+                TextColumn::make('status')->badge()
+                    ->formatStateUsing(fn (CameraStatus $state) => $state->label())
+                    ->color(fn (CameraStatus $state) => match ($state) {
+                        CameraStatus::Live => 'danger',
+                        CameraStatus::Unknown => 'warning',
+                        CameraStatus::Removed => 'gray',
+                        default => 'info',
+                    }),
+                TextColumn::make('raw_status')->label('Reported as')->placeholder('—')->toggleable(),
+                TextColumn::make('zone_code')->label('Zone')->placeholder('—')->sortable(),
+                TextColumn::make('borough')->searchable()->sortable()->placeholder('—'),
+                TextColumn::make('last_observed_at')->label('Last seen')->date('j M Y')->sortable()->placeholder('—'),
+                IconColumn::make('locally_modified')->label('Edited here')->boolean(),
+                TextColumn::make('lat')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('lng')->toggleable(isToggledHiddenByDefault: true),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->options(collect(CameraStatus::cases())->mapWithKeys(fn (CameraStatus $s) => [$s->value => $s->label()])),
+                SelectFilter::make('zone_code')->label('Zone')
+                    ->options(['exp' => 'exp', 'exb' => 'exb', 'inn' => 'inn', 'inb' => 'inb', 'cen' => 'cen', 'lez' => 'lez (not used for routing)']),
+                SelectFilter::make('source')->options([Camera::SOURCE_JULIEMAPS => 'Juliemaps', Camera::SOURCE_COMMUNITY => 'Community']),
+                TernaryFilter::make('locally_modified')->label('Edited here'),
+            ])
+            ->recordActions([
+                Action::make('history')
+                    ->icon(Heroicon::OutlinedClock)
+                    ->color('gray')
+                    ->modalHeading(fn (Camera $record) => "History of camera #{$record->id}")
+                    ->modalContent(fn (Camera $record) => view('filament.camera-history', [
+                        'changes' => $record->history()->with('user')->latest('id')->get(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close'),
+                EditAction::make(),
+                Action::make('markRemoved')
+                    ->label('Mark removed')
+                    ->icon(Heroicon::OutlinedTrash)
+                    ->color('danger')
+                    ->visible(fn (Camera $record) => $record->status !== CameraStatus::Removed)
+                    ->requiresConfirmation()
+                    ->modalDescription('The camera disappears from the map and routes stop avoiding it. It stays here and can be changed back.')
+                    ->action(function (Camera $record) {
+                        app(CameraEditor::class)->update($record, ['status' => CameraStatus::Removed->value], auth()->user());
+                        Notification::make()->title('Camera marked removed')->success()->send();
+                    }),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListCameras::route('/'),
+            'create' => CreateCamera::route('/create'),
+            'edit' => EditCamera::route('/{record}/edit'),
+        ];
+    }
+}
