@@ -18,16 +18,33 @@ class AuthController extends Controller
 {
     public function show(): View
     {
-        return view('sign-in', ['localSignIn' => app()->isLocal()]);
+        return view('sign-in', [
+            'localSignIn' => LocalAuthController::isAllowed(),
+            'providers' => array_filter(
+                ['google' => 'Google', 'facebook' => 'Facebook'],
+                fn (string $provider) => $this->isSetUp($provider),
+                ARRAY_FILTER_USE_KEY,
+            ),
+        ]);
+    }
+
+    /** A provider can be used once its keys are in the environment. */
+    private function isSetUp(string $provider): bool
+    {
+        return filled(config("services.$provider.client_id")) && filled(config("services.$provider.client_secret"));
     }
 
     public function redirect(string $provider): SymfonyRedirect
     {
+        abort_unless($this->isSetUp($provider), 404);
+
         return Socialite::driver($provider)->redirect();
     }
 
     public function callback(Request $request, string $provider): RedirectResponse
     {
+        abort_unless($this->isSetUp($provider), 404);
+
         try {
             $social = Socialite::driver($provider)->user();
         } catch (Throwable $e) {
@@ -68,6 +85,12 @@ class AuthController extends Controller
         // The same verified email from another provider is the same person.
         // Without one, every provider account is its own user.
         $user = $email ? User::where('email', $email)->first() : null;
+        if ($user?->isAdmin()) {
+            // Never hand an admin account to a new sign-in on the strength of an
+            // email address alone. The newcomer gets a separate, ordinary account.
+            $user = null;
+            $email = null;
+        }
         $user ??= User::create([
             'name' => $social->getName() ?: $social->getNickname() ?: 'Driver',
             'email' => $email,

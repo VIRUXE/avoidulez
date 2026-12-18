@@ -4,6 +4,7 @@
 @section('content')
 <div id="planner" class="app-planner"
      data-cameras-url="{{ route('api.cameras') }}"
+     data-about-url="{{ route('about') }}"
      data-graph-manifest-url="{{ asset('graph/manifest.json') }}"
      data-update-url-template="{{ url('/cameras/__ID__/update') }}">
     <div class="app-planner__panel">

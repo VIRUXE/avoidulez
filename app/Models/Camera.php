@@ -55,6 +55,17 @@ class Camera extends Model
     }
 
     /** The values history compares, as plain scalars. */
+    /**
+     * raw_status is the wording from the imported list ("Polecut", "LIVE").
+     * Once the status is changed here it no longer describes the camera.
+     */
+    public function forgetImportedWordingIfStatusChanged(): void
+    {
+        if ($this->exists && $this->isDirty('status')) {
+            $this->raw_status = null;
+        }
+    }
+
     public function editableSnapshot(): array
     {
         return [

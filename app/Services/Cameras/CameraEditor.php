@@ -36,6 +36,7 @@ class CameraEditor
         return DB::transaction(function () use ($camera, $values, $by) {
             $before = $camera->editableSnapshot();
             $camera->fill(Arr::only($values, Camera::EDITABLE));
+            $camera->forgetImportedWordingIfStatusChanged();
 
             if ($camera->editableSnapshot() == $before) {
                 $camera->syncOriginal();

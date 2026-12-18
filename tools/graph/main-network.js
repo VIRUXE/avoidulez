@@ -70,7 +70,8 @@ function components(nodeCount, edges) {
 /** @returns a RawGraph holding only the main network, renumbered. */
 export function keepMainNetwork(raw) {
     const { component, sizes } = components(raw.nodes.length, raw.edges);
-    const main = sizes.indexOf(Math.max(...sizes));
+    let main = 0;
+    for (let i = 1; i < sizes.length; i++) if (sizes[i] > sizes[main]) main = i;
 
     const newNode = new Int32Array(raw.nodes.length).fill(-1);
     const nodes = [];

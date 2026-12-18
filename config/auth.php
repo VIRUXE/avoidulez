@@ -114,4 +114,10 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    | "Sign in as test user/admin" buttons for development. They also need
+    | APP_ENV=local. Never switch this on for a site other people can reach.
+    */
+    'test_sign_in' => (bool) env('ALLOW_TEST_SIGN_IN', false),
+
 ];

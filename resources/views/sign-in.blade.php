@@ -7,10 +7,15 @@
         <h1 class="govuk-heading-l">Sign in</h1>
         <p class="govuk-body">You only need to sign in to report a camera. Planning a route needs no account.</p>
 
-        <p><a href="{{ route('auth.redirect', 'google') }}" role="button" draggable="false" class="govuk-button govuk-button--secondary" data-module="govuk-button">Sign in with Google</a></p>
-        <p><a href="{{ route('auth.redirect', 'facebook') }}" role="button" draggable="false" class="govuk-button govuk-button--secondary" data-module="govuk-button">Sign in with Facebook</a></p>
+        @forelse ($providers as $provider => $label)
+            <p><a href="{{ route('auth.redirect', $provider) }}" role="button" draggable="false" class="govuk-button govuk-button--secondary" data-module="govuk-button">Sign in with {{ $label }}</a></p>
+        @empty
+            <div class="govuk-inset-text">Signing in is not available yet. You can still plan a route.</div>
+        @endforelse
 
-        <p class="govuk-body-s">We store your name, email address and profile picture link. See <a class="govuk-link" href="{{ route('privacy') }}">privacy</a>.</p>
+        @if ($providers)
+            <p class="govuk-body-s">We store your name, email address and profile picture link. See <a class="govuk-link" href="{{ route('privacy') }}">privacy</a>.</p>
+        @endif
 
         @if ($localSignIn)
             <div class="govuk-inset-text">

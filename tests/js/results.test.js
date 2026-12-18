@@ -137,3 +137,17 @@ test('download failures offer a retry; others do not', () => {
 test('an unknown error code still says something useful', () => {
     assert.match(renderError('whatever'), /Something went wrong/);
 });
+
+test('every result says the charge is still owed', () => {
+    for (const r of [result(), result({ camerasPassed: [cam(1)] }), result({ disabledPassed: [cam(2, { status: 'destroyed' })] })]) {
+        assert.match(renderResult(r, { formatDate, aboutUrl: '/avoidulez/about' }), /The ULEZ charge is still owed for a vehicle that does not meet the standard, whether or not a camera sees it\./);
+    }
+    assert.match(renderResult(result(), { formatDate, aboutUrl: '/avoidulez/about' }), /href="\/avoidulez\/about"/);
+});
+
+test('an unavoidable camera is not described as proof that no clean route exists', () => {
+    const out = html(result({ camerasPassed: [cam(11)] }));
+
+    assert.doesNotMatch(out, /There is no way/);
+    assert.match(out, /We could not find a reasonable route that avoids every camera/);
+});

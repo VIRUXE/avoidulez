@@ -36,7 +36,7 @@ function comparison(result) {
  * @param result a successful route from the router
  * @param formatDate turns an ISO date (or null) into words
  */
-export function renderResult(result, { formatDate }) {
+export function renderResult(result, { formatDate, aboutUrl = null }) {
     const passed = result.camerasPassed;
     const disabled = result.disabledPassed;
     const parts = [];
@@ -53,7 +53,7 @@ export function renderResult(result, { formatDate }) {
 
     if (passed.length) {
         parts.push(`
-            <p class="govuk-body">There is no way between these places that avoids every camera. This one passes the fewest:</p>
+            <p class="govuk-body">We could not find a reasonable route that avoids every camera. This one passes:</p>
             <ul class="govuk-list govuk-list--bullet">${passed.map((c) => `<li>${cameraLine(c, formatDate)}</li>`).join('')}</ul>`);
     }
 
@@ -76,6 +76,9 @@ export function renderResult(result, { formatDate }) {
             </div>
             <ul class="govuk-list govuk-list--bullet">${disabled.map((c) => `<li>${cameraLine(c, formatDate)}</li>`).join('')}</ul>`);
     }
+
+    const more = aboutUrl ? ` <a class="govuk-link" href="${escapeHtml(aboutUrl)}">More about this</a>` : '';
+    parts.push(`<p class="govuk-body-s">The ULEZ charge is still owed for a vehicle that does not meet the standard, whether or not a camera sees it.${more}</p>`);
 
     parts.push(`
         <p class="govuk-body">

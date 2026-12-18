@@ -159,3 +159,32 @@ test('only-restrictions are marked; via-way and non-car ones are dropped', () =>
     assert.equal(g.restrictions.length, 1);
     assert.equal(g.restrictions[0].only, true);
 });
+
+test('a bollard in the middle of a street cuts it in two', () => {
+    // 40 - 41 - 42 with a bollard at 41: you can drive up to it from either side, not through.
+    const g = buildGraph(osm({
+        nodes: [[40, { lng: -0.11, lat: 51.51 }], [41, { lng: -0.109, lat: 51.51, blocked: true }], [42, { lng: -0.108, lat: 51.51 }]],
+        ways: [{ id: 200, nodes: [40, 41, 42], tags: { highway: 'residential', name: 'Filter Road' } }],
+    }), meta);
+    const filter = g.edges.filter((e) => e.name === 'Filter Road');
+
+    assert.equal(filter.length, 4, 'two stubs, each two-way');
+    // No edge that arrives at the bollard shares its end node with one that leaves it on the other side.
+    const west = filter.filter((e) => [e.from, e.to].some((n) => g.nodes[n].lng === -0.11));
+    const east = filter.filter((e) => [e.from, e.to].some((n) => g.nodes[n].lng === -0.108));
+    const nodesOf = (edges) => new Set(edges.flatMap((e) => [e.from, e.to]));
+    assert.equal([...nodesOf(west)].filter((n) => nodesOf(east).has(n)).length, 0);
+});
+
+test('a bollard where two streets meet stops driving from one into the other', () => {
+    const g = buildGraph(osm({
+        nodes: [[40, { lng: -0.11, lat: 51.51 }], [41, { lng: -0.109, lat: 51.51, blocked: true }], [42, { lng: -0.108, lat: 51.51 }]],
+        ways: [
+            { id: 200, nodes: [40, 41], tags: { highway: 'residential', name: 'West' } },
+            { id: 201, nodes: [41, 42], tags: { highway: 'residential', name: 'East' } },
+        ],
+    }), meta);
+    const end = (name) => new Set(g.edges.filter((e) => e.name === name).flatMap((e) => [e.from, e.to]));
+
+    assert.equal([...end('West')].filter((n) => end('East').has(n)).length, 0);
+});

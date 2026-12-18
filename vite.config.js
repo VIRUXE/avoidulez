@@ -20,6 +20,14 @@ export default defineConfig({
             scss: { quietDeps: true },
         },
     },
+    // The site can live under a sub-path (example.com/avoidulez), so files that
+    // scripts load by themselves (the two workers) are found relative to the
+    // script, never from the domain root.
+    experimental: {
+        renderBuiltUrl(filename, { hostType }) {
+            if (hostType === 'js') return { relative: true };
+        },
+    },
     // Workers are loaded as modules (the route-finder imports other files).
     worker: { format: 'es' },
     server: {

@@ -165,4 +165,35 @@ class ReviewSubmissionTest extends TestCase
         $this->assertSame(CameraStatus::Live, $camera->fresh()->status);
         $this->assertSame('pending', $s->fresh()->state);
     }
+
+    public function test_an_approved_status_change_drops_the_old_imported_wording(): void
+    {
+        $camera = Camera::factory()->create(['status' => CameraStatus::Live, 'raw_status' => 'LIVE']);
+        $s = CameraSubmission::factory()->create(['type' => 'update', 'camera_id' => $camera->id, 'proposed' => ['status' => 'destroyed']]);
+
+        $this->reviewer()->approve($s, User::factory()->admin()->create());
+
+        $this->assertNull($camera->refresh()->raw_status);
+    }
+
+    public function test_an_approved_change_that_leaves_the_status_alone_keeps_the_wording(): void
+    {
+        $camera = Camera::factory()->create(['status' => CameraStatus::Obscured, 'raw_status' => 'Painted', 'mount' => 'traf']);
+        $s = CameraSubmission::factory()->create(['type' => 'update', 'camera_id' => $camera->id, 'proposed' => ['mount' => 'pole']]);
+
+        $this->reviewer()->approve($s, User::factory()->admin()->create());
+
+        $this->assertSame('Painted', $camera->refresh()->raw_status);
+    }
+
+    public function test_approving_an_old_report_does_not_move_the_last_seen_date_backwards(): void
+    {
+        $camera = Camera::factory()->create(['status' => CameraStatus::Live, 'last_observed_at' => now()->subDay()]);
+        $s = CameraSubmission::factory()->create(['type' => 'update', 'camera_id' => $camera->id, 'proposed' => ['mount' => 'pole']]);
+        $s->forceFill(['created_at' => now()->subMonth()])->save();
+
+        $this->reviewer()->approve($s->fresh(), User::factory()->admin()->create());
+
+        $this->assertTrue($camera->refresh()->last_observed_at->gt(now()->subDays(2)));
+    }
 }

@@ -21,7 +21,7 @@
         <p class="govuk-body">Roads within 20 metres of a camera are avoided. If there is no way to get there without passing a camera, you get the route that passes the fewest, with each one listed.</p>
 
         <h2 class="govuk-heading-m">Where the camera data comes from</h2>
-        <p class="govuk-body">Camera locations are crowd-sourced. They start from the public map kept by <a class="govuk-link" href="https://juliemaps.co.uk" rel="noopener">juliemaps.co.uk</a>, and are updated by reports from people who use this site, checked by a moderator before they appear.</p>
+        <p class="govuk-body">Camera locations are crowd-sourced. They started from a public community map, and are updated by reports from people who use this site, checked by a moderator before they appear.</p>
 
         <h2 class="govuk-heading-m">What it cannot tell you</h2>
         <ul class="govuk-list govuk-list--bullet">

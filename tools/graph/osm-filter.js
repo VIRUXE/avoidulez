@@ -15,7 +15,14 @@ const DEFAULT_KPH = {
 };
 const LINK_PENALTY_KPH = 16;
 
-const NO = new Set(['no', 'private']);
+// Access values that keep an ordinary car out.
+const NO = new Set(['no', 'private', 'permit', 'delivery', 'agricultural', 'forestry', 'military', 'emergency']);
+const ACCESS_KEYS = ['motorcar', 'motor_vehicle', 'vehicle', 'access'];
+// Barriers a car normally gets through. Any other barrier on a road stops it.
+const PASSABLE_BARRIERS = new Set([
+    'gate', 'lift_gate', 'swing_gate', 'cattle_grid', 'toll_booth', 'border_control', 'sally_port',
+    'height_restrictor', 'entrance', 'kerb', 'arch', 'no',
+]);
 const EXCLUDED_SERVICE = new Set(['parking_aisle', 'driveway']);
 
 export function isDrivable(tags) {
@@ -24,11 +31,24 @@ export function isDrivable(tags) {
     if (highway === 'service' && EXCLUDED_SERVICE.has(tags.service)) return false;
 
     // The most specific access tag wins: motorcar, then motor_vehicle, vehicle, access.
-    for (const key of ['motorcar', 'motor_vehicle', 'vehicle', 'access']) {
+    for (const key of ACCESS_KEYS) {
         if (tags[key] !== undefined) return !NO.has(tags[key]);
     }
 
     return true;
+}
+
+/** True if a node on a road (a bollard, a planter, a locked gate) stops cars driving through it. */
+export function blocksCars(tags) {
+    if (tags.barrier === undefined) return false;
+
+    // An access tag on the barrier decides, most specific first.
+    for (const key of ACCESS_KEYS) {
+        if (tags[key] !== undefined) return NO.has(tags[key]);
+    }
+    if (tags.barrier === 'bollard' && tags.bollard === 'rising') return false;
+
+    return !PASSABLE_BARRIERS.has(tags.barrier);
 }
 
 /** 1 = one-way in the drawn direction, -1 = one-way against it, 0 = two-way. */

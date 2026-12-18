@@ -13,7 +13,7 @@ import { createOSMStream } from 'osm-pbf-parser-node';
 import { encodeGraph } from '../../resources/js/router/graph-format.js';
 import { buildGraph } from './build-graph.js';
 import { keepMainNetwork } from './main-network.js';
-import { isDrivable } from './osm-filter.js';
+import { blocksCars, isDrivable } from './osm-filter.js';
 
 const [input, outDir] = process.argv.slice(2);
 if (!input || !outDir) {
@@ -46,6 +46,7 @@ log(`${ways.length} roads, ${relations.length} turn restrictions, ${needed.size}
 
 // Pass 2: positions of those nodes.
 const nodes = new Map();
+let blocked = 0;
 let minLng = Infinity;
 let minLat = Infinity;
 let maxLng = -Infinity;
@@ -54,13 +55,18 @@ let maxLat = -Infinity;
 for await (const item of createOSMStream(input)) {
     if (item.type === 'way') break; // nodes come first in the file
     if (item.type !== 'node' || !needed.has(item.id)) continue;
-    nodes.set(item.id, { lng: item.lon, lat: item.lat });
+    const node = { lng: item.lon, lat: item.lat };
+    if (item.tags && blocksCars(item.tags)) {
+        node.blocked = true;
+        blocked++;
+    }
+    nodes.set(item.id, node);
     if (item.lon < minLng) minLng = item.lon;
     if (item.lon > maxLng) maxLng = item.lon;
     if (item.lat < minLat) minLat = item.lat;
     if (item.lat > maxLat) maxLat = item.lat;
 }
-log(`${nodes.size} node positions read`);
+log(`${nodes.size} node positions read, ${blocked} of them barriers cars cannot pass`);
 
 const round = (v, up) => (up ? Math.ceil(v * 1000) : Math.floor(v * 1000)) / 1000;
 const meta = {

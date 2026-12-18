@@ -13,9 +13,15 @@ use Illuminate\Support\Facades\Auth;
  */
 class LocalAuthController extends Controller
 {
+    /** Only on a development machine, and only when switched on in .env. */
+    public static function isAllowed(): bool
+    {
+        return app()->isLocal() && config('auth.test_sign_in') === true;
+    }
+
     public function __invoke(Request $request, string $role): RedirectResponse
     {
-        abort_unless(app()->isLocal(), 404);
+        abort_unless(self::isAllowed(), 404);
 
         $user = User::firstOrCreate(
             ['email' => "test-{$role}@avoidulez.test"],

@@ -87,9 +87,7 @@
         <div class="govuk-width-container">
             <p class="govuk-body-s"><strong>Not affiliated with TfL or the UK government.</strong> Avoid ULEZ is an independent site.</p>
             <p class="govuk-body-s">
-                Camera locations are crowd-sourced, from
-                <a class="govuk-link" href="https://juliemaps.co.uk" rel="noopener">juliemaps.co.uk</a>
-                and reports sent by people using this site. Map data
+                Camera locations are crowd-sourced and kept up to date by people using this site. Map data
                 © <a class="govuk-link" href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>.
             </p>
             <ul class="app-footer__links govuk-body-s">

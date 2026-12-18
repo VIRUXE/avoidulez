@@ -13,6 +13,15 @@ class SocialSignInTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config([
+            'services.google.client_id' => 'g', 'services.google.client_secret' => 'g',
+            'services.facebook.client_id' => 'f', 'services.facebook.client_secret' => 'f',
+        ]);
+    }
+
     private function fake(string $provider, string $id, ?string $email, array $raw = []): void
     {
         $user = (new SocialUser)->setRaw($raw + ($provider === 'google' ? ['email_verified' => true] : []))->map([
@@ -131,5 +140,18 @@ class SocialSignInTest extends TestCase
         $this->get(route('sign-in'))->assertOk()
             ->assertSee(route('auth.redirect', 'google'))
             ->assertSee(route('auth.redirect', 'facebook'));
+    }
+
+    public function test_an_admin_account_is_never_joined_by_email(): void
+    {
+        $admin = User::factory()->admin()->create(['email' => 'boss@example.com']);
+
+        $this->fake('facebook', 'f-evil', 'boss@example.com');
+        $this->get(route('auth.callback', 'facebook'))->assertRedirect();
+
+        $this->assertSame(2, User::count());
+        $this->assertFalse(auth()->user()->is($admin));
+        $this->assertFalse(auth()->user()->isAdmin());
+        $this->assertSame(0, $admin->socialAccounts()->count());
     }
 }

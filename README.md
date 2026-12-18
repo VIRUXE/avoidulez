@@ -54,7 +54,7 @@ you want newer roads; camera changes do not need a rebuild.
 
 ### Signing in
 
-In local development (`APP_ENV=local`) the sign-in page has "Sign in as test
+In local development (`APP_ENV=local` and `ALLOW_TEST_SIGN_IN=true` in `.env`) the sign-in page has "Sign in as test
 user" and "Sign in as test admin" buttons. They do not exist in any other
 environment.
 
@@ -80,6 +80,14 @@ php artisan user:make-admin you@example.com
 
 The admin panel is at `/admin`.
 
+## Deploying
+
+`deploy/deploy.sh` runs on the server, inside the checkout: it pulls `main`,
+installs PHP packages, builds the front end, migrates the database and
+rebuilds Laravel's caches. `deploy/nginx-avoidulez.conf` is the nginx block.
+The road graph is built on a development machine and copied to
+`public/graph/` on the server, since building it needs several GB of memory.
+
 ## Tests
 
 ```bash
@@ -93,38 +101,9 @@ The site works at a path such as `https://example.com/avoidulez`. Set
 `APP_URL=https://example.com/avoidulez` and `APP_ENV=production`, then point
 nginx at the `public` folder:
 
-```nginx
-location = /avoidulez { return 301 /avoidulez/; }
-
-location /avoidulez/ {
-    alias /var/www/avoidulez/public/;
-    try_files $uri $uri/ @avoidulez;
-
-    # The road graph: serve compressed, cache for good (the name changes when it does).
-    location ~ ^/avoidulez/graph/london-[0-9a-f]+\.bin$ {
-        alias /var/www/avoidulez/public/graph/;
-        try_files $1 =404;
-        gzip on;
-        gzip_types application/octet-stream;
-        add_header Cache-Control "public, max-age=31536000, immutable";
-    }
-
-    location ~ \.php$ {
-        include fastcgi_params;
-        fastcgi_param SCRIPT_FILENAME /var/www/avoidulez/public/index.php;
-        fastcgi_param SCRIPT_NAME /avoidulez/index.php;
-        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
-    }
-}
-
-location @avoidulez {
-    rewrite ^/avoidulez/(.*)$ /avoidulez/index.php?/$1 last;
-}
-```
-
-This sample has not been run on a real server yet; treat it as a starting
-point. On the server, also run `php artisan migrate --force`,
-`php artisan config:cache` and upload `public/build` and `public/graph`.
+The nginx block for that is in `deploy/nginx-avoidulez.conf`; paste it inside
+the site's `server { }` block. Built front-end files find each other by
+relative path, so nothing needs rebuilding for a different path.
 
 ## How the routing works
 
@@ -143,9 +122,9 @@ than a sat-nav's.
 
 ## Credits and licences
 
-- Camera locations: [juliemaps.co.uk](https://juliemaps.co.uk), via the public
-  "London ULEZ" map, plus reports from this site's users. This is someone
-  else's crowd-sourced data; ask them before building anything paid on it.
+- Camera locations: crowd-sourced. The starting list came from a public
+  community map (`data/raw/london-ulez.kml`); reports from this site's users
+  keep it up to date.
 - Roads and map data: © OpenStreetMap contributors, ODbL.
 - Map tiles: OpenFreeMap. Place search: Photon and postcodes.io.
 - Page components: GOV.UK Frontend (MIT), used without the crown, the GOV.UK

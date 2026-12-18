@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Update the site on the server. Run from the checkout: bash deploy/deploy.sh
+# Needs a filled-in .env (APP_ENV=production, APP_DEBUG=false, APP_URL, DB_*).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if grep -q '^APP_ENV=local' .env; then
+    echo "Refusing to deploy: .env says APP_ENV=local." >&2
+    exit 1
+fi
+
+git pull --ff-only
+composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+npm ci
+npm run build
+php artisan migrate --force
+php artisan filament:assets
+php artisan optimize
+chown -R www-data:www-data storage bootstrap/cache
+
+if [ ! -f public/graph/manifest.json ]; then
+    echo "Note: public/graph is empty. Copy the road graph there (see README)." >&2
+fi
+echo "Deployed $(git rev-parse --short HEAD)."

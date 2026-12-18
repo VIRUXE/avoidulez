@@ -18,7 +18,7 @@ class PublicPagesTest extends TestCase
         foreach (self::PAGES as $page) {
             $this->get($page)->assertOk()
                 ->assertSee('Not affiliated with TfL or the UK government')
-                ->assertSee('juliemaps.co.uk')
+                ->assertDontSee('juliemaps')
                 ->assertSee('OpenStreetMap contributors')
                 ->assertSee('Avoid ULEZ');
         }

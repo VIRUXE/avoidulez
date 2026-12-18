@@ -284,3 +284,32 @@ test('the router can be asked again and again', () => {
 
     assert.deepEqual(second, first);
 });
+
+test('one camera beside several stretches of a road counts once, so one camera beats two', () => {
+    // North road: a staggered junction (A-J1-J2-B, 15 m apart) with ONE camera beside it,
+    // within 20 m of three stretches. South road: longer, with TWO separate cameras.
+    const t = tinyGraph({
+        nodes: { A: [0, 0], J1: [500, 0], J2: [515, 0], B: [1000, 0], S1: [300, -400], S2: [700, -400], X: [500, 300], Y: [515, -300] },
+        roads: [
+            { path: ['A', 'J1', 'J2', 'B'], name: 'North Road' },
+            { path: ['X', 'J1'] }, { path: ['J2', 'Y'] },
+            { path: ['A', 'S1', 'S2', 'B'], name: 'South Road' },
+        ],
+    });
+    const cameras = [camera(1, 507, 5), camera(2, 400, -400), camera(3, 600, -400)];
+    const r = createRouter(t.graph, cameras).route(t.pos('A'), t.pos('B'));
+
+    assert.ok(t.visits(r, 'J1') && !t.visits(r, 'S1'), 'takes the road with one camera');
+    assert.deepEqual(r.camerasPassed.map((c) => c.id), [1]);
+});
+
+test('motorway speeds do not make the search miss the fastest route', () => {
+    // A fast road that first heads away from the destination, against a slow direct one.
+    const t = tinyGraph({
+        nodes: { A: [0, 0], B: [3000, 0], M1: [0, 600], M2: [3000, 600] },
+        roads: [{ path: ['A', 'B'], kph: 30 }, { path: ['A', 'M1', 'M2', 'B'], kph: 113 }],
+    });
+    const r = createRouter(t.graph, []).route(t.pos('A'), t.pos('B'));
+
+    assert.ok(t.visits(r, 'M1'), `took ${Math.round(r.durationS)} s`);
+});

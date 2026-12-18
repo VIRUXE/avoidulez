@@ -9,7 +9,6 @@ export const CAMERA_RADIUS_M = 20;
 export const SNAP_MAX_M = 300;
 export const CAMERA_PENALTY_S = 3600;
 
-const FASTEST_KPH = 97;
 const GRID_CELL_DEG = 0.002;
 
 // Camera classes, as bits so an edge can carry both.
@@ -113,7 +112,12 @@ export function createRouter(graph, cameras) {
     const { nodeCount, edgeCount, edgeOffset, edgeSource, edgeTarget, edgeLengthM, edgeSpeedKph, nodeLng, nodeLat } = graph;
 
     const edgeSeconds = new Float32Array(edgeCount);
-    for (let e = 0; e < edgeCount; e++) edgeSeconds[e] = edgeLengthM[e] / (edgeSpeedKph[e] / 3.6);
+    // The fastest road in the graph: the time estimate to the destination must never be too high.
+    let fastestKph = 1;
+    for (let e = 0; e < edgeCount; e++) {
+        edgeSeconds[e] = edgeLengthM[e] / (edgeSpeedKph[e] / 3.6);
+        if (edgeSpeedKph[e] > fastestKph) fastestKph = edgeSpeedKph[e];
+    }
 
     // Where every road is, for finding the roads near a point.
     const grid = makeGrid(GRID_CELL_DEG);
@@ -132,10 +136,6 @@ export function createRouter(graph, cameras) {
     // edge passes; edgeCameras lists them.
     const edgeClasses = new Uint8Array(edgeCount);
     const edgeCameras = new Map();
-    // How many cameras of each class an edge passes: the penalty is per camera,
-    // so that a road with one camera beats a road with two.
-    const avoidCount = new Uint16Array(edgeCount);
-    const disabledCount = new Uint16Array(edgeCount);
     for (const camera of cameras) {
         const cls = CLASS_OF[camera.status];
         if (!cls) continue;
@@ -143,8 +143,6 @@ export function createRouter(graph, cameras) {
         for (const e of grid.query(camera.lng, camera.lat, CAMERA_RADIUS_M)) {
             if (distanceToLine(point, graph.edgeGeom(e)) > CAMERA_RADIUS_M) continue;
             edgeClasses[e] |= cls;
-            if (cls === AVOID) avoidCount[e]++;
-            else disabledCount[e]++;
             if (edgeCameras.has(e)) edgeCameras.get(e).push(camera);
             else edgeCameras.set(e, [camera]);
         }
@@ -203,13 +201,42 @@ export function createRouter(graph, cameras) {
      * Returns the chain of edges and the start and end positions used, or null.
      */
     function search(starts, ends, avoidClasses, destination) {
-        const penalty = (e) => {
-            if (!(edgeClasses[e] & avoidClasses)) return 0;
+        // The penalty is per camera, so a road with one camera beats a road with
+        // two. A camera often sits within reach of several consecutive stretches
+        // (at a junction, say); it is charged once, on the stretch where it is
+        // first met, by not counting cameras already met on the stretch before.
+        const startSeen = new Map();   // start edge -> cameras met on the part of it that is driven
+        const seenOn = (e) => (startOf.has(e) ? startSeen.get(e) : edgeCameras.get(e));
+        const fresh = (found, before) => {
+            let count = 0;
+            for (const camera of found) {
+                if ((CLASS_OF[camera.status] & avoidClasses) && !(before && before.includes(camera))) count++;
+            }
 
-            return CAMERA_PENALTY_S * ((avoidClasses & AVOID ? avoidCount[e] : 0) + (avoidClasses & DISABLED ? disabledCount[e] : 0));
+            return CAMERA_PENALTY_S * count;
         };
-        const partPenalty = (edge, from, to) => CAMERA_PENALTY_S * camerasAlong(edge, from, to, avoidClasses).length;
-        const heuristic = (e) => haversineM(nodeLng[edgeTarget[e]], nodeLat[edgeTarget[e]], destination.lng, destination.lat) / (FASTEST_KPH / 3.6);
+        const penalty = (from, next) => (edgeClasses[next] & avoidClasses ? fresh(edgeCameras.get(next), seenOn(from)) : 0);
+        const partPenalty = (from, edge, to) => (edgeClasses[edge] & avoidClasses
+            ? fresh(camerasAlong(edge, 0, to, avoidClasses), seenOn(from))
+            : 0);
+        // Never more than the real remaining time: straight-line distance to the
+        // nearest point the destination snapped to, at the fastest speed there is.
+        const targets = ends.map((end) => {
+            const line = sliceLine(graph.edgeGeom(end.edge), end.fraction, end.fraction);
+
+            return line[0];
+        });
+        const heuristic = (e) => {
+            const lng = nodeLng[edgeTarget[e]];
+            const lat = nodeLat[edgeTarget[e]];
+            let nearest = Infinity;
+            for (const target of targets) {
+                const d = haversineM(lng, lat, target[0], target[1]);
+                if (d < nearest) nearest = d;
+            }
+
+            return nearest / (fastestKph / 3.6);
+        };
 
         const cost = new Float64Array(edgeCount).fill(Infinity);
         const previous = new Int32Array(edgeCount).fill(-1);
@@ -228,13 +255,16 @@ export function createRouter(graph, cameras) {
             const end = endsByEdge.get(start.edge);
             if (end && end.fraction >= start.fraction) {
                 const seconds = (end.fraction - start.fraction) * edgeSeconds[start.edge];
-                offer(seconds + partPenalty(start.edge, start.fraction, end.fraction), -1, start, end);
+                const met = camerasAlong(start.edge, start.fraction, end.fraction, avoidClasses);
+                offer(seconds + CAMERA_PENALTY_S * met.length, -1, start, end);
             }
 
-            const remaining = (1 - start.fraction) * edgeSeconds[start.edge] + partPenalty(start.edge, start.fraction, 1);
+            const met = camerasAlong(start.edge, start.fraction, 1, avoidClasses);
+            const remaining = (1 - start.fraction) * edgeSeconds[start.edge] + CAMERA_PENALTY_S * met.length;
             if (remaining < cost[start.edge]) {
                 cost[start.edge] = remaining;
                 startOf.set(start.edge, start);
+                startSeen.set(start.edge, met);
                 heap.push(remaining + heuristic(start.edge), start.edge);
             }
         }
@@ -252,10 +282,10 @@ export function createRouter(graph, cameras) {
 
                 const end = endsByEdge.get(next);
                 if (end) {
-                    offer(cost[e] + end.fraction * edgeSeconds[next] + partPenalty(next, 0, end.fraction), e, null, end);
+                    offer(cost[e] + end.fraction * edgeSeconds[next] + partPenalty(e, next, end.fraction), e, null, end);
                 }
 
-                const total = cost[e] + edgeSeconds[next] + penalty(next);
+                const total = cost[e] + edgeSeconds[next] + penalty(e, next);
                 if (total < cost[next]) {
                     cost[next] = total;
                     previous[next] = e;

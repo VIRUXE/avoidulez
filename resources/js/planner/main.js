@@ -36,14 +36,10 @@ const map = createMap(document.getElementById('map'), {
     onCameraClick: (camera, point) => {
         const updateUrl = root.dataset.updateUrlTemplate.replace('__ID__', encodeURIComponent(camera.id));
         const disabled = ['obscured', 'destroyed'].includes(camera.status);
-        const report = camera.source_ref && camera.source_ref !== 'null'
-            ? `<p><a class="govuk-link" href="https://juliemaps.co.uk/report/${encodeURIComponent(camera.source_ref)}" target="_blank" rel="noopener">Source report (opens in new tab)</a></p>`
-            : '';
         map.popup(point, `
             <p><strong>Camera #${escapeHtml(camera.id)}</strong></p>
             <p>${disabled ? 'Reported disabled' : 'Avoided by routes'}: ${escapeHtml(camera.raw_status && camera.raw_status !== 'null' ? camera.raw_status : camera.status)}</p>
             <p>Last seen ${escapeHtml(formatDate(camera.last_observed_at && camera.last_observed_at !== 'null' ? camera.last_observed_at : null))}</p>
-            ${report}
             <p><a class="govuk-link" href="${escapeHtml(updateUrl)}">Suggest an update</a></p>`);
     },
 });
@@ -283,7 +279,7 @@ function showResult(result) {
 
         return;
     }
-    resultBox.innerHTML = renderResult(result, { formatDate });
+    resultBox.innerHTML = renderResult(result, { formatDate, aboutUrl: root.dataset.aboutUrl });
     map.setRoute(result);
     resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }

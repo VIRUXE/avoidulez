@@ -23,12 +23,15 @@ export function buildGraph({ nodes, ways, relations }, meta) {
             uses.set(id, (uses.get(id) ?? 0) + (ends ? 2 : 1));
         });
     }
-    const isJunction = (id) => uses.get(id) > 1;
+    // A blocked node (a bollard, say) always ends a stretch of road, and the
+    // stretches that meet there are not joined: each gets its own copy of it.
+    const isBlocked = (id) => nodes.get(id).blocked === true;
+    const isJunction = (id) => uses.get(id) > 1 || isBlocked(id);
 
     const graphNodes = [];
     const nodeIndex = new Map();
     const indexOf = (osmId) => {
-        let index = nodeIndex.get(osmId);
+        let index = isBlocked(osmId) ? undefined : nodeIndex.get(osmId);
         if (index === undefined) {
             index = graphNodes.length;
             nodeIndex.set(osmId, index);
@@ -57,6 +60,7 @@ export function buildGraph({ nodes, ways, relations }, meta) {
         };
 
         let start = 0;
+        let previousEnd;
         for (let i = 1; i < way.nodes.length; i++) {
             if (!isJunction(way.nodes[i]) && i !== way.nodes.length - 1) continue;
 
@@ -68,13 +72,18 @@ export function buildGraph({ nodes, ways, relations }, meta) {
             const a = ids[0];
             const b = ids[ids.length - 1];
             const inner = points.slice(1, -1);
+            // A blocked start was already numbered as the end of the stretch before it;
+            // give this stretch its own copy so the two do not connect.
+            const from = isBlocked(a) || previousEnd === undefined ? indexOf(a) : previousEnd;
+            const to = indexOf(b);
+            previousEnd = to;
             if (direction !== -1) {
-                edges.push({ from: indexOf(a), to: indexOf(b), lengthM, ...common, geom: inner });
+                edges.push({ from, to, lengthM, ...common, geom: inner });
                 remember(leaving, way.id, a, edges.length - 1);
                 remember(arriving, way.id, b, edges.length - 1);
             }
             if (direction !== 1) {
-                edges.push({ from: indexOf(b), to: indexOf(a), lengthM, ...common, geom: inner.slice().reverse() });
+                edges.push({ from: to, to: from, lengthM, ...common, geom: inner.slice().reverse() });
                 remember(leaving, way.id, b, edges.length - 1);
                 remember(arriving, way.id, a, edges.length - 1);
             }

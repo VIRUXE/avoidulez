@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isDrivable, speedKph, oneway, ROAD_CLASSES } from '../../tools/graph/osm-filter.js';
+import { blocksCars, isDrivable, speedKph, oneway, ROAD_CLASSES } from '../../tools/graph/osm-filter.js';
 
 test('ordinary roads are drivable', () => {
     for (const highway of ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'motorway_link', 'primary_link', 'service']) {
@@ -69,4 +69,34 @@ test('speeds fit in a byte and classes are indexed', () => {
     assert.equal(ROAD_CLASSES[0], 'motorway');
     assert.ok(ROAD_CLASSES.includes('service'));
     assert.ok(ROAD_CLASSES.includes('primary_link'));
+});
+
+test('barriers a car cannot pass block the road', () => {
+    for (const barrier of ['bollard', 'block', 'planter', 'cycle_barrier', 'chain', 'jersey_barrier', 'bus_trap', 'sump_buster']) {
+        assert.equal(blocksCars({ barrier }), true, barrier);
+    }
+});
+
+test('barriers that normally open for cars do not block', () => {
+    for (const barrier of ['gate', 'lift_gate', 'cattle_grid', 'toll_booth', 'border_control', 'height_restrictor', 'entrance', 'kerb']) {
+        assert.equal(blocksCars({ barrier }), false, barrier);
+    }
+    assert.equal(blocksCars({ barrier: 'bollard', bollard: 'rising' }), false);
+    assert.equal(blocksCars({}), false);
+    assert.equal(blocksCars({ highway: 'traffic_signals' }), false);
+});
+
+test('access tags on a barrier decide, most specific first', () => {
+    assert.equal(blocksCars({ barrier: 'gate', access: 'private' }), true);
+    assert.equal(blocksCars({ barrier: 'gate', access: 'no' }), true);
+    assert.equal(blocksCars({ barrier: 'gate', motor_vehicle: 'no' }), true);
+    assert.equal(blocksCars({ barrier: 'bollard', motor_vehicle: 'yes' }), false);
+    assert.equal(blocksCars({ barrier: 'gate', access: 'no', motor_vehicle: 'yes' }), false);
+    assert.equal(blocksCars({ barrier: 'bollard', access: 'permissive' }), false);
+});
+
+test('roads open only to permit holders, deliveries and the like are not drivable', () => {
+    for (const access of ['permit', 'delivery', 'agricultural', 'forestry', 'military', 'emergency', 'customers']) {
+        assert.equal(isDrivable({ highway: 'service', access }), access === 'customers', access);
+    }
 });

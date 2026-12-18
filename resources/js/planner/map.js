@@ -28,7 +28,7 @@ export function createMap(container, { bbox = null, onMapClick = () => {}, onCam
         style: MAP_STYLE,
         bounds: bbox ? [[bbox[0], bbox[1]], [bbox[2], bbox[3]]] : [[-0.52, 51.28], [0.34, 51.7]],
         fitBoundsOptions: { padding: 10 },
-        attributionControl: { compact: true, customAttribution: 'Cameras: juliemaps.co.uk and Avoid ULEZ users' },
+        attributionControl: { compact: true, customAttribution: 'Cameras: crowd-sourced' },
     });
     map.addControl(new NavigationControl({ showCompass: false }), 'top-right');
 

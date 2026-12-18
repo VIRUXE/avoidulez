@@ -33,6 +33,7 @@ class SubPathTest extends TestCase
     public function test_other_pages_resolve_under_the_sub_path(): void
     {
         $this->getUnderSubPath('/about')->assertOk();
+        config(['services.google.client_id' => 'g', 'services.google.client_secret' => 'g']);
         $this->getUnderSubPath('/sign-in')->assertOk()
             ->assertSee('https://example.test/avoidulez/auth/google/redirect');
     }

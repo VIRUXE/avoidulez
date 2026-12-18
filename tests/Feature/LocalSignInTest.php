@@ -13,6 +13,7 @@ class LocalSignInTest extends TestCase
     private function environment(string $name): void
     {
         $this->app->detectEnvironment(fn () => $name);
+        config(['auth.test_sign_in' => true]);
         // CSRF checks are only skipped automatically in the "testing" environment.
         $this->withoutMiddleware([
             \Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
@@ -63,5 +64,15 @@ class LocalSignInTest extends TestCase
         $this->environment('local');
 
         $this->post('/auth/local/root')->assertNotFound();
+    }
+
+    public function test_a_local_site_without_the_switch_has_no_test_sign_in(): void
+    {
+        $this->environment('local');
+        config(['auth.test_sign_in' => false]);
+
+        $this->post('/auth/local/admin')->assertNotFound();
+        $this->get(route('sign-in'))->assertDontSee('test admin');
+        $this->assertSame(0, User::count());
     }
 }
