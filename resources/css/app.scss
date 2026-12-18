@@ -1,1 +1,198 @@
-// Styles are added with the public layout.
+// GOV.UK Frontend components, without GOV.UK branding: Arial instead of
+// GDS Transport, and no crown, wordmark, GOV.UK header or GOV.UK footer.
+@use "govuk-frontend/dist/govuk" as * with (
+    $govuk-font-family: (arial, sans-serif),
+    $govuk-global-styles: true
+);
+
+$app-avoid: #d4351c;
+$app-disabled: #6f777b;
+
+.app-header__name {
+    font-weight: 700;
+    font-size: 1.5rem;
+    text-decoration: none;
+}
+
+.app-nav__end {
+    margin-left: auto;
+}
+
+// A form button that looks like a navigation link (sign out is a POST).
+.app-link-button {
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+}
+
+.app-inline-form {
+    display: inline-block;
+    margin-right: govuk-spacing(2);
+}
+
+.app-button--small {
+    margin: govuk-spacing(2) 0 0;
+    padding: 5px 10px;
+    font-size: 1rem;
+}
+
+.app-muted {
+    color: $govuk-secondary-text-colour;
+}
+
+.app-footer {
+    padding: govuk-spacing(6) 0;
+    border-top: 1px solid $govuk-border-colour;
+    background: #f3f2f1;
+
+    &__links {
+        display: flex;
+        gap: govuk-spacing(4);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+}
+
+// Planner: form beside the map on wide screens, stacked on narrow ones.
+.app-width-container--wide {
+    max-width: 1400px;
+}
+
+.app-planner {
+    display: grid;
+    gap: govuk-spacing(6);
+    grid-template-columns: minmax(0, 1fr);
+
+    @include govuk-media-query($from: desktop) {
+        grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    &__map {
+        @include govuk-media-query($from: desktop) {
+            position: sticky;
+            top: govuk-spacing(3);
+        }
+    }
+}
+
+.app-map {
+    width: 100%;
+    height: 60vh;
+    min-height: 320px;
+    border: 1px solid $govuk-border-colour;
+
+    @include govuk-media-query($from: desktop) {
+        height: calc(100vh - 220px);
+    }
+
+    &--picker {
+        height: 360px;
+        margin-bottom: govuk-spacing(3);
+    }
+}
+
+.app-coordinates {
+    display: flex;
+    gap: govuk-spacing(4);
+    flex-wrap: wrap;
+}
+
+.app-place {
+    position: relative;
+}
+
+.app-suggestions {
+    position: absolute;
+    z-index: 10;
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: #fff;
+    border: 2px solid $govuk-input-border-colour;
+    border-top: 0;
+    max-height: 260px;
+    overflow-y: auto;
+
+    li {
+        @include govuk-font($size: 16);
+        padding: govuk-spacing(2);
+        cursor: pointer;
+        border-bottom: 1px solid $govuk-border-colour;
+
+        &:hover,
+        &[aria-selected="true"] {
+            background: #1d70b8;
+            color: #fff;
+        }
+    }
+}
+
+.app-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: govuk-spacing(4);
+    margin: govuk-spacing(2) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.app-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 4px;
+
+    &--avoid { background: $app-avoid; }
+    &--disabled { background: $app-disabled; }
+}
+
+.app-progress {
+    height: 10px;
+    background: #b1b4b6;
+    margin-bottom: govuk-spacing(2);
+
+    &__bar {
+        height: 100%;
+        width: 0;
+        background: #1d70b8;
+        transition: width 0.2s;
+    }
+}
+
+.app-result-panel {
+    padding: govuk-spacing(4);
+    margin-bottom: govuk-spacing(4);
+    color: #fff;
+    background: #00703c;
+
+    &--warning {
+        background: $app-avoid;
+    }
+
+    h2,
+    p {
+        color: inherit;
+        margin-bottom: govuk-spacing(1);
+    }
+}
+
+.app-steps {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.maplibregl-popup-content {
+    @include govuk-font($size: 16);
+
+    p {
+        margin: 0 0 govuk-spacing(1);
+    }
+}

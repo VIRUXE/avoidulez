@@ -7,6 +7,8 @@ use App\Http\Controllers\SubmissionController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'planner')->name('planner');
+Route::view('/about', 'about')->name('about');
+Route::view('/privacy', 'privacy')->name('privacy');
 
 Route::get('/api/cameras', CameraApiController::class)->name('api.cameras');
 

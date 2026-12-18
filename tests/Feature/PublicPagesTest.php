@@ -1,0 +1,109 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Camera;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class PublicPagesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PAGES = ['/', '/about', '/privacy', '/sign-in'];
+
+    public function test_public_pages_load_with_the_required_footer(): void
+    {
+        foreach (self::PAGES as $page) {
+            $this->get($page)->assertOk()
+                ->assertSee('Not affiliated with TfL or the UK government')
+                ->assertSee('juliemaps.co.uk')
+                ->assertSee('OpenStreetMap contributors')
+                ->assertSee('Avoid ULEZ');
+        }
+    }
+
+    public function test_nothing_looks_like_an_official_government_site(): void
+    {
+        foreach (self::PAGES as $page) {
+            $html = $this->get($page)->getContent();
+            foreach (['govuk-header__logotype', 'govuk-header"', 'govuk-footer__crown', 'GDS Transport', 'GOV.UK', 'Crown copyright'] as $banned) {
+                $this->assertStringNotContainsString($banned, $html, "{$page} contains {$banned}");
+            }
+            $this->assertStringContainsString('govuk-generic-header', $html);
+        }
+    }
+
+    public function test_no_page_promises_a_camera_free_route(): void
+    {
+        foreach (self::PAGES as $page) {
+            $this->assertStringNotContainsStringIgnoringCase('guarantee', $this->get($page)->getContent());
+        }
+    }
+
+    public function test_about_says_the_charge_is_still_owed(): void
+    {
+        $this->get('/about')
+            ->assertSee('legally due for a non-compliant vehicle driven in the zone whether or not a camera records it')
+            ->assertSee('crowd-sourced');
+    }
+
+    public function test_privacy_lists_what_is_stored(): void
+    {
+        $this->get('/privacy')->assertSee('name')->assertSee('email')->assertSee('one cookie');
+    }
+
+    public function test_header_reflects_who_is_signed_in(): void
+    {
+        $this->get('/')->assertSee('Sign in')->assertDontSee('Sign out')->assertDontSee('My submissions');
+
+        $this->actingAs(User::factory()->create(['name' => 'Sam Driver']))->get('/')
+            ->assertSee('Sam Driver')->assertSee('My submissions')->assertSee('Sign out')
+            ->assertDontSee(url('/admin'));
+
+        $this->actingAs(User::factory()->admin()->create())->get('/')->assertSee(url('/admin'));
+    }
+
+    public function test_planner_page_carries_what_the_script_needs(): void
+    {
+        $this->get('/')
+            ->assertSee('<meta name="base-url" content="'.url('/').'">', false)
+            ->assertSee('id="planner"', false)
+            ->assertSee('data-cameras-url="'.route('api.cameras').'"', false)
+            ->assertSee('data-graph-manifest-url="'.asset('graph/manifest.json').'"', false)
+            ->assertSee('Avoid disabled cameras too')
+            ->assertSee('Plan route');
+    }
+
+    public function test_report_forms_render_for_a_signed_in_user(): void
+    {
+        $user = User::factory()->create();
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.1]);
+
+        $this->actingAs($user)->get(route('submissions.create'))->assertOk()
+            ->assertSee('Report a camera')->assertSee('name="lat"', false)->assertSee('data-map-picker', false);
+        $this->actingAs($user)->get(route('submissions.edit', $camera))->assertOk()
+            ->assertSee('Suggest an update')->assertSee('value="51.5"', false)->assertSee('Removed');
+    }
+
+    public function test_a_banned_user_is_told_why_they_cannot_report(): void
+    {
+        $this->actingAs(User::factory()->banned()->create())->get(route('submissions.create'))
+            ->assertOk()->assertSee('stopped from sending camera reports');
+    }
+
+    public function test_validation_errors_show_in_an_error_summary(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->from(route('submissions.create'))->post(route('submissions.store'), []);
+        $this->actingAs($user)->get(route('submissions.create'))
+            ->assertSee('govuk-error-summary', false)->assertSee('There is a problem');
+    }
+
+    public function test_missing_pages_use_the_site_layout(): void
+    {
+        $this->get('/nope')->assertNotFound()->assertSee('Page not found')->assertSee('Avoid ULEZ');
+    }
+}
