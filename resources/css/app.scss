@@ -196,3 +196,18 @@ $app-disabled: #6f777b;
         margin: 0 0 govuk-spacing(1);
     }
 }
+
+// Start (A) and end (B) pins on the map.
+.app-marker {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    color: #fff;
+    font: 700 14px/24px arial, sans-serif;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+
+    &--from { background: #00703c; }
+    &--to { background: #0b0c0c; }
+}

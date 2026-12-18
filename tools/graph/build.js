@@ -12,6 +12,7 @@ import { gzipSync } from 'node:zlib';
 import { createOSMStream } from 'osm-pbf-parser-node';
 import { encodeGraph } from '../../resources/js/router/graph-format.js';
 import { buildGraph } from './build-graph.js';
+import { keepMainNetwork } from './main-network.js';
 import { isDrivable } from './osm-filter.js';
 
 const [input, outDir] = process.argv.slice(2);
@@ -69,8 +70,12 @@ const meta = {
     bbox: [round(minLng, false), round(minLat, false), round(maxLng, true), round(maxLat, true)],
 };
 
-const raw = buildGraph({ nodes, ways, relations }, meta);
-log(`graph: ${raw.nodes.length} junctions, ${raw.edges.length} directed edges, ${raw.restrictions.length} restrictions kept`);
+const whole = buildGraph({ nodes, ways, relations }, meta);
+log(`graph: ${whole.nodes.length} junctions, ${whole.edges.length} directed edges, ${whole.restrictions.length} restrictions kept`);
+
+// Drop roads that cannot be driven both to and from the rest of London.
+const raw = keepMainNetwork(whole);
+log(`main network: ${raw.nodes.length} junctions, ${raw.edges.length} directed edges (${whole.edges.length - raw.edges.length} cut-off edges dropped)`);
 
 const bytes = encodeGraph(raw);
 const file = `london-${createHash('sha1').update(bytes).digest('hex').slice(0, 10)}.bin`;

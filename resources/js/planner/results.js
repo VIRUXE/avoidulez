@@ -1,0 +1,129 @@
+// Builds the HTML for a planned route and for errors. Pure functions: text in,
+// markup out, so the wording can be tested without a browser.
+
+import { googleMapsUrl } from './gmaps.js';
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export function formatMiles(metres) {
+    return `${Math.max(0.1, metres / 1609.344).toFixed(1)} miles`;
+}
+
+export function formatMinutes(seconds) {
+    const minutes = Math.max(1, Math.round(seconds / 60));
+    if (minutes < 60) return `${minutes} min`;
+
+    return `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
+}
+
+function cameraLine(camera, formatDate) {
+    const reported = camera.raw_status || camera.status;
+
+    return `Camera #${escapeHtml(camera.id)}: ${escapeHtml(reported)}, last seen ${escapeHtml(formatDate(camera.last_observed_at))}`;
+}
+
+function comparison(result) {
+    const extraMinutes = Math.round((result.durationS - result.direct.durationS) / 60);
+    const cameras = plural(result.direct.cameraCount, 'camera', 'cameras');
+    if (result.direct.cameraCount === 0 && extraMinutes < 1) return '';
+    if (extraMinutes < 1) return `<p class="govuk-body">The direct route passes ${cameras} and takes about the same time.</p>`;
+
+    return `<p class="govuk-body">${extraMinutes} min longer than the direct route, which passes ${cameras}.</p>`;
+}
+
+/**
+ * @param result a successful route from the router
+ * @param formatDate turns an ISO date (or null) into words
+ */
+export function renderResult(result, { formatDate }) {
+    const passed = result.camerasPassed;
+    const disabled = result.disabledPassed;
+    const parts = [];
+
+    const heading = passed.length
+        ? `This route passes ${plural(passed.length, 'known camera', 'known cameras')}`
+        : 'No known cameras on this route';
+    parts.push(`
+        <div class="app-result-panel${passed.length ? ' app-result-panel--warning' : ''}">
+            <h2 class="govuk-heading-m">${heading}</h2>
+            <p class="govuk-body">${formatMiles(result.distanceM)} · about ${formatMinutes(result.durationS)}</p>
+            ${comparison(result)}
+        </div>`);
+
+    if (passed.length) {
+        parts.push(`
+            <p class="govuk-body">There is no way between these places that avoids every camera. This one passes the fewest:</p>
+            <ul class="govuk-list govuk-list--bullet">${passed.map((c) => `<li>${cameraLine(c, formatDate)}</li>`).join('')}</ul>`);
+    }
+
+    if (result.startOnCamera) {
+        parts.push('<div class="govuk-inset-text">Your start point is next to a known camera.</div>');
+    }
+    if (result.endOnCamera) {
+        parts.push('<div class="govuk-inset-text">Your destination is next to a known camera.</div>');
+    }
+
+    if (disabled.length) {
+        const one = disabled.length === 1;
+        parts.push(`
+            <div class="govuk-warning-text">
+                <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
+                <strong class="govuk-warning-text__text">
+                    <span class="govuk-visually-hidden">Warning</span>
+                    Take care: this route passes ${plural(disabled.length, 'camera', 'cameras')} reported disabled. ${one ? 'It' : 'They'} may have been repaired since.
+                </strong>
+            </div>
+            <ul class="govuk-list govuk-list--bullet">${disabled.map((c) => `<li>${cameraLine(c, formatDate)}</li>`).join('')}</ul>`);
+    }
+
+    parts.push(`
+        <p class="govuk-body">
+            <a class="govuk-link" href="${escapeHtml(googleMapsUrl(result))}" target="_blank" rel="noopener">Open in Google Maps (opens in new tab)</a>
+            <br><span class="app-muted">Google may change the route between points. Check it against this one.</span>
+        </p>
+        <details class="govuk-details">
+            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Directions</span></summary>
+            <div class="govuk-details__text app-steps">
+                <ol class="govuk-list govuk-list--number">
+                    ${result.steps.map((s) => `<li>${escapeHtml(s.name)}, ${formatMiles(s.distanceM)}</li>`).join('')}
+                </ol>
+            </div>
+        </details>`);
+
+    return parts.join('');
+}
+
+const ERRORS = {
+    need_both: 'Enter where you are starting from and where you are going.',
+    not_found: 'We could not find that place. Check the spelling, try a postcode, or click the map.',
+    outside_area: 'That place is outside the covered area. Avoid ULEZ only covers Greater London.',
+    from_too_far: 'Your start point is not near a road we can route on. Move it closer to a road.',
+    to_too_far: 'Your destination is not near a road we can route on. Move it closer to a road.',
+    no_route: 'No route found between these two places by car.',
+    search_failed: 'Place search is not working at the moment. You can still click the map to set a point.',
+    graph_failed: 'The road map could not be downloaded. Check your connection.',
+    cameras_failed: 'The camera list could not be downloaded. Check your connection.',
+};
+const RETRY = new Set(['graph_failed', 'cameras_failed']);
+
+export function errorMessage(code) {
+    return ERRORS[code] ?? 'Something went wrong. Reload the page and try again.';
+}
+
+export function renderError(code) {
+    const retry = RETRY.has(code)
+        ? '<button type="button" class="govuk-button govuk-button--secondary" data-retry>Try again</button>'
+        : '';
+
+    return `
+        <div class="govuk-error-summary" data-module="govuk-error-summary">
+            <div role="alert">
+                <h2 class="govuk-error-summary__title">There is a problem</h2>
+                <div class="govuk-error-summary__body">
+                    <ul class="govuk-list govuk-error-summary__list"><li>${escapeHtml(errorMessage(code))}</li></ul>
+                    ${retry}
+                </div>
+            </div>
+        </div>`;
+}

@@ -20,6 +20,8 @@ export default defineConfig({
             scss: { quietDeps: true },
         },
     },
+    // Workers are loaded as modules (the route-finder imports other files).
+    worker: { format: 'es' },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],
