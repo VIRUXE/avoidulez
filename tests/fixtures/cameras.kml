@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>fixture</name>
+<Folder><name>near me</name>
+<Placemark>
+        <name>Local Area</name>
+        <styleUrl>#poly-01579B-1200-10-nodesc</styleUrl>
+        <Polygon>
+          <outerBoundaryIs>
+            <LinearRing>
+              <tessellate>1</tessellate>
+              <coordinates>
+                -0.1783824,51.3150467,0
+                -0.1574403,51.3095745,0
+                -0.1025103,51.2946567,0
+                -0.092726,51.2970181,0
+                -0.0752171,51.3108621,0
+                -0.0654327,51.3298505,0
+                -0.070754,51.3413255,0
+                -0.085688,51.345829,0
+                -0.0863747,51.3628737,0
+                -0.086203,51.3766978,0
+                -0.1068018,51.3748763,0
+                -0.1179594,51.3789478,0
+                -0.1315202,51.3800192,0
+                -0.1560671,51.3747691,0
+                -0.1646499,51.3687682,0
+                -0.1727177,51.3652316,0
+                -0.1788973,51.3515113,0
+                -0.1778674,51.3262036,0
+                -0.1783824,51.3150467,0
+              </coordinates>
+            </LinearRing>
+          </outerBoundaryIs>
+        </Polygon>
+      </Placemark>
+</Folder>
+<Folder><name>EasterEgg</name>
+<Placemark>
+        <name>Khanaloo</name>
+        <styleUrl>#icon-1899-DB4436-nodesc</styleUrl>
+        <Point>
+          <coordinates>
+            0.016893,51.507847,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>croydon sutton.csv</name>
+<Placemark>
+        <name>#18  Replaced traf-box-exp-1-180</name>
+        <description><![CDATA[name: #18<br>description:  Replaced traf-box-exp-1-180<br>Latest obs:  12Dec23@03:23<br>link: https://juliemaps.co.uk/report/18 exp:CROYDON2481<br>my obs: ]]></description>
+        <styleUrl>#icon-1899-757575</styleUrl>
+        <ExtendedData>
+          <Data name="name">
+            <value>#18</value>
+          </Data>
+          <Data name="description">
+            <value> Replaced traf-box-exp-1-180</value>
+          </Data>
+          <Data name="Latest obs">
+            <value> 12Dec23@03:23</value>
+          </Data>
+          <Data name="link">
+            <value>https://juliemaps.co.uk/report/18 exp:CROYDON2481</value>
+          </Data>
+          <Data name="my obs">
+            <value/>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -0.123396,51.411615,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>#18  Replaced traf-box-exp-1-180</name>
+        <description><![CDATA[name: #18<br>description:  Replaced traf-box-exp-1-180<br>Latest obs:  12Dec23@03:23<br>link: https://juliemaps.co.uk/report/18 exp:CROYDON2481<br>my obs: ]]></description>
+        <styleUrl>#icon-1899-757575</styleUrl>
+        <ExtendedData>
+          <Data name="name">
+            <value>#18</value>
+          </Data>
+          <Data name="description">
+            <value> Replaced traf-box-exp-1-180</value>
+          </Data>
+          <Data name="Latest obs">
+            <value> 12Dec23@03:23</value>
+          </Data>
+          <Data name="link">
+            <value>https://juliemaps.co.uk/report/18 exp:CROYDON2481</value>
+          </Data>
+          <Data name="my obs">
+            <value/>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -0.123396,51.411615,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>#118  PoleOnly pole-box-exb-3-045</name>
+        <description><![CDATA[name: #118<br>description:  PoleOnly pole-box-exb-3-045<br>Latest obs:  07Mar24@19:24<br>link: https://juliemaps.co.uk/report/118 exb:CROYDON2481<br>my obs: 15/05/24 Missing]]></description>
+        <styleUrl>#icon-1899-9C27B0</styleUrl>
+        <ExtendedData>
+          <Data name="name">
+            <value>#118</value>
+          </Data>
+          <Data name="description">
+            <value> PoleOnly pole-box-exb-3-045</value>
+          </Data>
+          <Data name="Latest obs">
+            <value> 07Mar24@19:24</value>
+          </Data>
+          <Data name="link">
+            <value>https://juliemaps.co.uk/report/118 exb:CROYDON2481</value>
+          </Data>
+          <Data name="my obs">
+            <value>15/05/24 Missing</value>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            -0.13408,51.31349,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>Bromley.csv</name>
+<Placemark>
+        <name>#30</name>
+        <description><![CDATA[description:  Missing VectorLEZ high-lez-lez-1-135<br>name with desc: #30  Missing VectorLEZ high-lez-lez-1-135<br>Latest obs:  03Mar24@01:02<br>link: https://juliemaps.co.uk/report/30 lez:BROMLEY2482<br>my obs: ]]></description>
+        <styleUrl>#icon-1899-0288D1</styleUrl>
+        <ExtendedData>
+          <Data name="description">
+            <value> Missing VectorLEZ high-lez-lez-1-135</value>
+          </Data>
+          <Data name="name with desc">
+            <value>#30  Missing VectorLEZ high-lez-lez-1-135</value>
+          </Data>
+          <Data name="Latest obs">
+            <value> 03Mar24@01:02</value>
+          </Data>
+          <Data name="link">
+            <value>https://juliemaps.co.uk/report/30 lez:BROMLEY2482</value>
+          </Data>
+          <Data name="my obs">
+            <value/>
+          </Data>
+        </ExtendedData>
+        <Point>
+          <coordinates>
+            0.045969,51.306785,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>Juliemaps2705-1</name>
+<Placemark>
+        <name>#1, Painted traf-box-exp-2-130, 28Mar24@00:21</name>
+        <description>https://juliemaps.co.uk/report/1 exp:HOUNSLOW2483</description>
+        <styleUrl>#icon-1899-000000</styleUrl>
+        <Point>
+          <coordinates>
+            -0.399838,51.445418,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>#2, LIVE traf-std-exp-0-315, 26Aug23@13:01</name>
+        <description>https://juliemaps.co.uk/report/2 exp:BARNET2489</description>
+        <styleUrl>#icon-1899-A52714</styleUrl>
+        <Point>
+          <coordinates>
+            -0.232004,51.571463,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>#4, traf-std-exp-0-000, 27Aug23@02:34</name>
+        <description>https://juliemaps.co.uk/report/4 exp:ENFIELD2495</description>
+        <styleUrl>#icon-1899-A52714</styleUrl>
+        <Point>
+          <coordinates>
+            -0.125629,51.627033,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark><name>#99001, LIVE traf-std-exp-0-000, 01Jan24@00:00</name><Point><coordinates></coordinates></Point></Placemark>
+<Placemark><name>garbage</name><Point><coordinates>-0.1,51.5,0</coordinates></Point></Placemark>
+<Placemark><name>#99002 something odd</name><Point><coordinates>-0.2,51.5,0</coordinates></Point></Placemark>
+<Placemark>
+        <name>#18, Replaced traf-box-exp-1-180, 12Dec23@03:23</name>
+        <description>https://juliemaps.co.uk/report/18 exp:CROYDON2481</description>
+        <styleUrl>#icon-1899-A52714</styleUrl>
+        <Point>
+          <coordinates>
+            -0.123396,51.411615,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>#118, PoleOnly pole-box-exb-3-045, 07Mar24@19:24</name>
+        <description>https://juliemaps.co.uk/report/118 exb:CROYDON2481</description>
+        <styleUrl>#icon-1899-000000</styleUrl>
+        <Point>
+          <coordinates>
+            -0.13408,51.31349,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>JulieMaps2705-2</name>
+<Placemark>
+        <name>#2031, VectorLEZ high-lez-lez-0-090, 23Aug23@04:46</name>
+        <description>https://juliemaps.co.uk/report/2031 lez:REDBRIDGE2497</description>
+        <styleUrl>#icon-1899-757575</styleUrl>
+        <Point>
+          <coordinates>
+            0.06244,51.59163,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+</Document></kml>
