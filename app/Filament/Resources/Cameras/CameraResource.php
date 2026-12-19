@@ -75,7 +75,7 @@ class CameraResource extends Resource
                 SelectFilter::make('status')
                     ->options(collect(CameraStatus::cases())->mapWithKeys(fn (CameraStatus $s) => [$s->value => $s->label()])),
                 SelectFilter::make('zone_code')->label('Zone')
-                    ->options(['exp' => 'exp', 'exb' => 'exb', 'inn' => 'inn', 'inb' => 'inb', 'cen' => 'cen', 'lez' => 'lez (not used for routing)']),
+                    ->options(['exp' => 'exp', 'exb' => 'exb', 'inn' => 'inn', 'inb' => 'inb', 'cen' => 'cen', 'lez' => 'lez']),
                 SelectFilter::make('source')->options([Camera::SOURCE_JULIEMAPS => 'Juliemaps', Camera::SOURCE_COMMUNITY => 'Community']),
                 TernaryFilter::make('locally_modified')->label('Edited here'),
             ])

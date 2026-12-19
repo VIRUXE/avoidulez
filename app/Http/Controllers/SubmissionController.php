@@ -120,7 +120,7 @@ class SubmissionController extends Controller
         );
     }
 
-    /** Removed and LEZ-only cameras are not part of the public map. */
+    /** Removed cameras are not part of the public map. */
     private function abortUnlessOpen(Camera $camera): void
     {
         abort_unless(Camera::forPlanner()->whereKey($camera->id)->exists(), 404);

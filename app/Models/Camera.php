@@ -46,12 +46,10 @@ class Camera extends Model
         return $this->hasMany(CameraSubmission::class);
     }
 
-    /** Cameras the route planner knows about: not removed, and not LEZ-only. */
+    /** Cameras the route planner knows about: every one that is not removed, LEZ cameras included. */
     public function scopeForPlanner(Builder $query): Builder
     {
-        return $query
-            ->where('status', '!=', CameraStatus::Removed->value)
-            ->where(fn (Builder $q) => $q->whereNull('zone_code')->orWhere('zone_code', '!=', 'lez'));
+        return $query->where('status', '!=', CameraStatus::Removed->value);
     }
 
     /** Google Maps opened in Street View at the camera. A link only: nothing of Google's is shown on this site. */

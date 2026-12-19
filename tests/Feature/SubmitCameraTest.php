@@ -118,14 +118,14 @@ class SubmitCameraTest extends TestCase
         $this->assertSame(0, CameraSubmission::count());
     }
 
-    public function test_a_removed_or_lez_camera_cannot_be_updated(): void
+    public function test_a_removed_camera_cannot_be_updated_but_a_lez_camera_can(): void
     {
         $user = User::factory()->create();
         $removed = Camera::factory()->create(['status' => CameraStatus::Removed]);
         $lez = Camera::factory()->create(['zone_code' => 'lez']);
 
         $this->actingAs($user)->get(route('submissions.edit', $removed))->assertNotFound();
-        $this->actingAs($user)->post(route('submissions.update', $lez), ['status' => 'destroyed'])->assertNotFound();
+        $this->actingAs($user)->get(route('submissions.edit', $lez))->assertOk();
     }
 
     public function test_a_banned_user_cannot_submit(): void

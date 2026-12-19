@@ -32,16 +32,16 @@ class CameraApiTest extends TestCase
         ]], $json['cameras']);
     }
 
-    public function test_removed_and_lez_cameras_are_left_out(): void
+    public function test_removed_cameras_are_left_out_and_lez_cameras_are_included(): void
     {
         $kept = Camera::factory()->create();
         $noZone = Camera::factory()->create(['zone_code' => null, 'source' => 'community', 'source_ref' => null]);
         Camera::factory()->create(['status' => CameraStatus::Removed]);
-        Camera::factory()->create(['zone_code' => 'lez']);
+        $lez = Camera::factory()->create(['zone_code' => 'lez']);
 
         $ids = collect($this->getJson(route('api.cameras'))->json('cameras'))->pluck('id')->all();
 
-        $this->assertEqualsCanonicalizing([$kept->id, $noZone->id], $ids);
+        $this->assertEqualsCanonicalizing([$kept->id, $noZone->id, $lez->id], $ids);
     }
 
     public function test_updated_at_is_the_newest_camera_change(): void

@@ -60,7 +60,7 @@ class RecheckCamerasTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(["Camera #{$never->id}", "Camera #{$older->id}", "Camera #{$newer->id}"])
             ->assertDontSee("Camera #{$removed->id}")
-            ->assertDontSee("Camera #{$lez->id}")
+            ->assertSee("Camera #{$lez->id}")
             ->assertSee('map_action=pano&amp;viewpoint=51.5,-0.12', false)
             ->assertSee('1 September 2023');
     }
@@ -192,14 +192,15 @@ class RecheckCamerasTest extends TestCase
             ->assertSessionHasErrors(['lat', 'lng']);
     }
 
-    public function test_a_removed_or_lez_camera_cannot_be_checked(): void
+    public function test_a_removed_camera_cannot_be_checked_but_a_lez_camera_can(): void
     {
         $user = User::factory()->create();
         $removed = Camera::factory()->create(['status' => CameraStatus::Removed]);
         $lez = Camera::factory()->create(['zone_code' => 'lez']);
 
         $this->actingAs($user)->post(route('recheck.store', $removed), ['state' => 'live'])->assertNotFound();
-        $this->actingAs($user)->post(route('recheck.store', $lez), ['state' => 'live'])->assertNotFound();
+        $this->actingAs($user)->post(route('recheck.store', $lez), ['state' => 'live'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('camera_submissions', ['camera_id' => $lez->id]);
     }
 
     public function test_a_banned_user_cannot_send_a_check(): void
