@@ -34,6 +34,9 @@ class GroupUpdateParser
     /** Words that turn a status word into its opposite when they sit in front. */
     private const NEGATIONS = ['not', "isn't", 'wasn\'t', "aren't", 'never'];
 
+    /** Phrases that mean "seen, unchanged" without naming a state. */
+    private const SEEN_PHRASES = ['still there', 'no change', 'unchanged', 'same as ever', 'nothing new'];
+
     private const MONTHS = [
         'january' => 1, 'february' => 2, 'march' => 3, 'april' => 4, 'may' => 5, 'june' => 6,
         'july' => 7, 'august' => 8, 'september' => 9, 'october' => 10, 'november' => 11, 'december' => 12,
@@ -91,6 +94,22 @@ class GroupUpdateParser
             }
             if ($coords === [] && $statuses !== []) {
                 $mentions[] = ['ref' => null, 'pos' => 0, 'end' => 0, 'lat' => null, 'lng' => null, 'status' => end($statuses)['status']];
+            }
+            // "Still there" and friends say a camera was seen without naming
+            // a state — worth a mention when nothing else anchors one. A
+            // date on its own ("seen yesterday") counts as an anchor too.
+            if ($coords === [] && $statuses === []) {
+                $hasPhrase = preg_match('/\b('.implode('|', array_map(fn (string $p) => preg_quote($p, '/'), self::SEEN_PHRASES)).')\b/', $lower, $phrase, PREG_OFFSET_CAPTURE) === 1;
+                if ($hasPhrase || $seen !== null) {
+                    $mentions[] = [
+                        'ref' => null,
+                        'pos' => $hasPhrase ? $phrase[0][1] : 0,
+                        'end' => $hasPhrase ? $phrase[0][1] + strlen($phrase[0][0]) : 0,
+                        'lat' => null,
+                        'lng' => null,
+                        'status' => null,
+                    ];
+                }
             }
             // Status words still unclaimed belong to the nearest mention.
             foreach ($statuses as $status) {

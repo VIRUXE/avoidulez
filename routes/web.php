@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraApiController;
+use App\Http\Controllers\GroupSyncController;
 use App\Http\Controllers\PlannerStatController;
 use App\Http\Controllers\LocalAuthController;
 use App\Http\Controllers\RecheckController;
@@ -22,6 +23,14 @@ Route::get('/sitemap.xml', fn () => response(
 
 Route::get('/api/cameras', CameraApiController::class)->name('api.cameras');
 Route::post('/api/stats', PlannerStatController::class)->middleware('throttle:30,1')->name('api.stats');
+
+// The Facebook group scanner. The preflight carries no token, so it answers
+// without going near the controller.
+Route::post('/api/group-sync', GroupSyncController::class)
+    ->middleware(['throttle:60,1', \App\Http\Middleware\GroupSyncCors::class])
+    ->name('api.group-sync');
+Route::options('/api/group-sync', fn () => response('', 204))
+    ->middleware(\App\Http\Middleware\GroupSyncCors::class);
 
 Route::get('/sign-in', [AuthController::class, 'show'])->name('sign-in');
 Route::post('/sign-out', [AuthController::class, 'signOut'])->name('sign-out');

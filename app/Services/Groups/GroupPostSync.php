@@ -82,18 +82,29 @@ class GroupPostSync
             'comment_count' => max($post->comment_count ?? 0, count($data['comments'] ?? [])),
             'photos' => $data['photos'] ?? $post->photos,
             'last_scanned_at' => now(),
-            'parsed_at' => now(),
         ]);
-        $post->save();
-
-        $isNew ? $summary['posts']['new']++ : $summary['posts']['seen']++;
 
         // Text worth reading again: a new or edited post, and any comment we
         // have not parsed before.
         $units = [];
         if ($isNew || $bodyChanged) {
+            $post->parsed_at = now();
             $units[] = ['kind' => 'post', 'fb_id' => $data['fb_id'], 'text' => $data['text'], 'date' => $post->posted_at, 'permalink' => $post->permalink];
         }
+
+        $post->save();
+
+        $isNew ? $summary['posts']['new']++ : $summary['posts']['seen']++;
+
+        // Comments usually talk about the camera their post is about. When
+        // the post names exactly one camera and a comment names none, the
+        // comment speaks for that camera.
+        $postRefs = collect($this->parser->parse($data['text'], $post->posted_at))
+            ->pluck('ref')
+            ->filter()
+            ->unique()
+            ->values();
+        $inheritedRef = $postRefs->count() === 1 ? $postRefs->first() : null;
 
         foreach ($data['comments'] ?? [] as $commentData) {
             $comment = GroupComment::query()->firstOrNew(['fb_comment_id' => $commentData['fb_id']]);
@@ -120,8 +131,9 @@ class GroupPostSync
         }
 
         foreach ($units as $unit) {
+            $inherited = $unit['kind'] === 'comment' ? $inheritedRef : null;
             foreach ($this->parser->parse($unit['text'], $unit['date']) as $mention) {
-                $this->recordMention($mention, $unit, $user, $mode, $summary, $lastReport);
+                $this->recordMention($mention, $unit, $user, $mode, $summary, $lastReport, $inherited);
             }
             if ($unit['kind'] === 'comment') {
                 GroupComment::query()->where('fb_comment_id', $unit['fb_id'])->update(['parsed_at' => now()]);
@@ -133,11 +145,15 @@ class GroupPostSync
      * Turn one mention into a report: applied when it can be, queued when it
      * needs a person, or skipped when it says nothing new.
      */
-    private function recordMention(GroupMention $mention, array $unit, User $user, string $mode, array &$summary, array &$lastReport): void
+    private function recordMention(GroupMention $mention, array $unit, User $user, string $mode, array &$summary, array &$lastReport, ?int $inheritedRef = null): void
     {
-        $camera = $mention->ref === null ? null : Camera::query()
+        // A comment that names no camera of its own may speak for the
+        // camera its post is about.
+        $ref = $mention->ref ?? ($mention->lat === null ? $inheritedRef : null);
+
+        $camera = $ref === null ? null : Camera::query()
             ->where('source', Camera::SOURCE_JULIEMAPS)
-            ->where('source_ref', $mention->ref)
+            ->where('source_ref', $ref)
             ->first();
 
         $proposed = [];
@@ -152,15 +168,15 @@ class GroupPostSync
         // A mention with no camera number and no position has nothing to
         // attach to: the words stay on the post, but there is no camera
         // to update.
-        if ($mention->ref === null && $mention->lat === null) {
+        if ($ref === null && $mention->lat === null) {
             $this->count($summary, 'skipped');
 
             return;
         }
 
         $note = $mention->excerpt;
-        if ($mention->ref !== null && $camera === null) {
-            $note = "Camera #{$mention->ref} is not in our list yet. {$note}";
+        if ($ref !== null && $camera === null) {
+            $note = "Camera #{$ref} is not in our list yet. {$note}";
         }
 
         $observed = $mention->observedAt ?? $unit['date'] ?? now();
