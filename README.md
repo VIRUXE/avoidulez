@@ -31,7 +31,7 @@ connection details in `.env` (`DB_*`). Then:
 
 ```bash
 php artisan migrate
-php artisan cameras:import data/raw/london-ulez.kml
+php artisan cameras:import data/raw/london-ulez.kml data/raw/bromley-croydon.kml data/raw/havering-barking.kml
 npm run build
 php artisan serve
 ```
@@ -51,6 +51,27 @@ node --max-old-space-size=6000 tools/graph/build.js data/osm/greater-london-late
 This takes about 30 seconds and writes `public/graph/london-<hash>.bin`
 (19 MB, 9.3 MB gzipped) and `public/graph/manifest.json`. Rebuild it whenever
 you want newer roads; camera changes do not need a rebuild.
+
+### Refreshing the camera list
+
+Camera locations come from three Google My Maps exports kept in `data/raw/`.
+The main map, "London ULEZ" (juliemaps), stopped being updated in May 2024;
+two volunteer maps carried on — Bromley & Croydon (with its Bexley folders)
+and Havering, Barking & Dagenham. They share the main map's `#number`
+numbering, so `cameras:import` merges all three files: the newest observation
+of each camera wins, and rows an admin has edited (`locally_modified`) are
+never overwritten. To pull a fresh export of any of them:
+
+```bash
+curl -L -o data/raw/london-ulez.kml "https://www.google.com/maps/d/kml?mid=1qJMWOnogYHTbfqdp2GUeAFDD5MksWqE&forcekml=1"
+curl -L -o data/raw/bromley-croydon.kml "https://www.google.com/maps/d/kml?mid=1hJlBRNOCxZi89eHbIw4m7LmSr-KVA2g&forcekml=1"
+curl -L -o data/raw/havering-barking.kml "https://www.google.com/maps/d/kml?mid=1eHiEqqLrH-KVs9yGP73_Gu7VPBa_c2o&forcekml=1"
+php artisan cameras:import data/raw/london-ulez.kml data/raw/bromley-croydon.kml data/raw/havering-barking.kml
+```
+
+`php artisan cameras:refresh` does the fetch and the import in one go, and
+the scheduler runs it every day at 04:00 UTC. The URLs and files it uses are
+listed in `config/cameras.php` (`sources`).
 
 ### Signing in
 
@@ -84,7 +105,9 @@ The admin panel is at `/admin`.
 
 `deploy/deploy.sh` runs on the server, inside the checkout: it pulls `main`,
 installs PHP packages, builds the front end, migrates the database and
-rebuilds Laravel's caches. `deploy/nginx-avoidulez.conf` is the nginx block.
+rebuilds Laravel's caches. It also makes sure a crontab entry runs
+`php artisan schedule:run` every minute, which fires the daily
+`cameras:refresh`. `deploy/nginx-avoidulez.conf` is the nginx block.
 The road graph is built on a development machine and copied to
 `public/graph/` on the server, since building it needs several GB of memory.
 
@@ -123,8 +146,9 @@ than a sat-nav's.
 ## Credits and licences
 
 - Camera locations: crowd-sourced. The starting list came from a public
-  community map (`data/raw/london-ulez.kml`); reports from this site's users
-  keep it up to date.
+  community map (`data/raw/london-ulez.kml`), carried on by two volunteer
+  maps (`data/raw/bromley-croydon.kml`, `data/raw/havering-barking.kml`);
+  reports from this site's users keep it up to date.
 - Roads and map data: © OpenStreetMap contributors, ODbL.
 - Map tiles: OpenFreeMap. Place search: Photon and postcodes.io.
 - Page components: GOV.UK Frontend (MIT), used without the crown, the GOV.UK

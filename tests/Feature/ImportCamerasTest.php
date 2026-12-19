@@ -13,7 +13,7 @@ class ImportCamerasTest extends TestCase
 
     private function import()
     {
-        return $this->artisan('cameras:import', ['path' => base_path('tests/fixtures/cameras.kml')]);
+        return $this->artisan('cameras:import', ['paths' => [base_path('tests/fixtures/cameras.kml')]]);
     }
 
     public function test_import_is_deduplicated_and_rerunnable(): void
@@ -68,8 +68,48 @@ class ImportCamerasTest extends TestCase
 
     public function test_missing_file_fails_with_a_message(): void
     {
-        $this->artisan('cameras:import', ['path' => 'nope.kml'])
+        $this->artisan('cameras:import', ['paths' => ['nope.kml']])
             ->expectsOutputToContain('File not found')
             ->assertFailed();
+    }
+
+    public function test_volunteer_maps_merge_into_the_same_cameras(): void
+    {
+        $this->artisan('cameras:import', ['paths' => [
+            base_path('tests/fixtures/cameras.kml'),
+            base_path('tests/fixtures/volunteer-cameras.kml'),
+        ]])->assertSuccessful();
+
+        // The newer volunteer observation of #30 wins, and the physical
+        // descriptors the main list recorded are kept.
+        $thirty = Camera::where('source_ref', 30)->sole();
+        $this->assertSame(CameraStatus::Destroyed, $thirty->status);
+        $this->assertSame('NO CAMERA', $thirty->raw_status);
+        $this->assertSame('2024-12-21', $thirty->last_observed_at->format('Y-m-d'));
+        $this->assertSame('high', $thirty->mount);
+        $this->assertSame('lez', $thirty->zone_code);
+        $this->assertSame(135, $thirty->bearing);
+        $this->assertSame('BROMLEY', $thirty->borough);
+
+        // #4 keeps its descriptors from the main list, too.
+        $four = Camera::where('source_ref', 4)->sole();
+        $this->assertSame(CameraStatus::Obscured, $four->status);
+        $this->assertSame('traf', $four->mount);
+        $this->assertSame('ENFIELD', $four->borough);
+
+        // Cameras only the volunteer maps know about are created.
+        $this->assertSame(CameraStatus::Live, Camera::where('source_ref', 5003)->sole()->status);
+        $this->assertSame('2026-02-01', Camera::where('source_ref', 5003)->sole()->last_observed_at->format('Y-m-d'));
+        $this->assertSame(CameraStatus::Destroyed, Camera::where('source_ref', 54)->sole()->status);
+        $this->assertNull(Camera::where('source_ref', 54)->sole()->last_observed_at);
+
+        // The id stuck to its status, and the mistyped year, both come through.
+        $this->assertSame(CameraStatus::Live, Camera::where('source_ref', 611)->sole()->status);
+        $this->assertSame('2025-09-30', Camera::where('source_ref', 611)->sole()->last_observed_at->format('Y-m-d'));
+        $this->assertSame('2025-04-24', Camera::where('source_ref', 3676)->sole()->last_observed_at->format('Y-m-d'));
+        $this->assertSame(CameraStatus::Live, Camera::where('source_ref', 612)->sole()->status);
+        $this->assertSame('2024-12-30', Camera::where('source_ref', 612)->sole()->last_observed_at->format('Y-m-d'));
+
+        $this->assertSame(17, Camera::count());
     }
 }

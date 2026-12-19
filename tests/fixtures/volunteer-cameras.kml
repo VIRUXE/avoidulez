@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>volunteer fixture</name>
+<Folder><name><![CDATA[Bromley&Croydon]]></name>
+<Placemark>
+        <name>30 NO CAMERA 21DEC24</name>
+        <description>30 BROMLEY</description>
+        <Point>
+          <coordinates>
+            0.045969,51.306785,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>55 COVERED 1MAR26</name>
+        <description>55 BROMLEY</description>
+        <Point>
+          <coordinates>
+            0.03571,51.346492,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>104 NO CAMERA (BURNT OUT) 040CT2024</name>
+        <description>104 CROYDON</description>
+        <Point>
+          <coordinates>
+            -0.115613,51.299025,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>611CAMERA LIVE 30SEP25</name>
+        <Point>
+          <coordinates>
+            -0.09,51.37,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>3676 REPLACED/LIVE.FACING ROAD 24APR2525</name>
+        <Point>
+          <coordinates>
+            -0.11,51.42,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name><![CDATA[Barking&Dagenham]]></name>
+<Placemark>
+        <name>1491, Live 13/03/2025</name>
+        <description>exp</description>
+        <Point>
+          <coordinates>
+            0.1811029,51.5229447,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>292, Live</name>
+        <description>exp</description>
+        <Point>
+          <coordinates>
+            0.12,51.55,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>4 COVERED 02MAR25</name>
+        <Point>
+          <coordinates>
+            -0.125629,51.627033,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>Live 11/11/26</name>
+        <Point>
+          <coordinates>
+            0.13,51.56,0
+          </coordinates>
+        </Point>
+      </Placemark>
+<Placemark>
+        <name>612LIVE30DEC24</name>
+        <Point>
+          <coordinates>
+            0.14,51.53,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>Bexley Cams On Poles with Cabinet</name>
+<Placemark>
+        <name>54 Polecut</name>
+        <Point>
+          <coordinates>
+            0.15,51.44,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>Bexley Cams On Traffic Lights</name>
+<Placemark>
+        <name>5003 LIVE - ADDED 01FEB26</name>
+        <Point>
+          <coordinates>
+            0.1021525,51.4356293,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+<Folder><name>London Boroughs</name>
+<Placemark>
+        <name>Bromley</name>
+        <Point>
+          <coordinates>
+            0.045969,51.306785,0
+          </coordinates>
+        </Point>
+      </Placemark>
+</Folder>
+</Document></kml>

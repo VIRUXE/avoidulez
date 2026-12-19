@@ -28,6 +28,10 @@ class StatusMapperTest extends TestCase
             ['LIVE.', CameraStatus::Live], ['Paint', CameraStatus::Obscured], ['Sticker', CameraStatus::Obscured],
             ['BurntLens', CameraStatus::Destroyed], ['Removed', CameraStatus::Removed], ["'Blinded'", CameraStatus::Obscured],
             ['possiblecamera', CameraStatus::Unknown], ['greylez', CameraStatus::Unknown], ['zzz', CameraStatus::Unknown],
+            ['NO CAMERA', CameraStatus::Destroyed], ['C0VERED', CameraStatus::Obscured],
+            ['LIVE - ADDED', CameraStatus::Live], ['GAGGED AND BAGGED BURNT BOX', CameraStatus::Destroyed],
+            ['Dead digital prison', CameraStatus::Destroyed], ['GREYLEZ-DEAD', CameraStatus::Destroyed],
+            ['NEW CAMERA INSTALLED', CameraStatus::Live],
         ];
     }
 

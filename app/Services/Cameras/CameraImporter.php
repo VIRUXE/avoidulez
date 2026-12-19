@@ -9,24 +9,43 @@ class CameraImporter
     public function __construct(private KmlCameraParser $parser, private StatusMapper $statuses) {}
 
     /**
+     * @param string|array<string> $paths One KML export, or several: rows with
+     *                                   the same id are merged across files and
+     *                                   the newest observation wins.
      * @return array{created:int, updated:int, skipped_modified:int, unparsed:int, skipped_invalid:int}
      */
-    public function import(string $path): array
+    public function import(string|array $paths): array
     {
+        $paths = is_array($paths) ? array_values($paths) : [$paths];
+
         // One camera per id: the newest observation wins, and a row we could
         // parse always beats one we could not.
         /** @var array<int, ParsedCamera> $best */
         $best = [];
-        foreach ($this->parser->parse($path) as $row) {
-            $current = $best[$row->sourceRef] ?? null;
-            if ($current === null || $this->beats($row, $current)) {
-                $best[$row->sourceRef] = $row;
+        // The newest row that knew the camera's physical build, for the
+        // descriptors a bare update leaves out.
+        /** @var array<int, ParsedCamera> $described */
+        $described = [];
+        $skippedInvalid = 0;
+        foreach ($paths as $path) {
+            foreach ($this->parser->parse($path) as $row) {
+                $current = $best[$row->sourceRef] ?? null;
+                if ($current === null || $this->beats($row, $current)) {
+                    $best[$row->sourceRef] = $row;
+                }
+                if ($row->mount !== null) {
+                    $known = $described[$row->sourceRef] ?? null;
+                    if ($known === null || $this->beats($row, $known)) {
+                        $described[$row->sourceRef] = $row;
+                    }
+                }
             }
+            $skippedInvalid += $this->parser->invalidCount();
         }
 
         $counts = [
             'created' => 0, 'updated' => 0, 'skipped_modified' => 0,
-            'unparsed' => 0, 'skipped_invalid' => $this->parser->invalidCount(),
+            'unparsed' => 0, 'skipped_invalid' => $skippedInvalid,
         ];
 
         $existing = Camera::where('source', Camera::SOURCE_JULIEMAPS)->get()->keyBy('source_ref');
@@ -55,6 +74,13 @@ class CameraImporter
                 'last_observed_at' => $row->observedAt,
                 'raw_name' => $row->rawName,
             ];
+
+            // Physical descriptors the winning row leaves out fall back to
+            // the newest row that recorded them, then to the stored row.
+            $describedRow = $described[$ref] ?? null;
+            foreach (['mount' => 'mount', 'zone_code' => 'zoneCode', 'borough' => 'borough', 'bearing' => 'bearing'] as $column => $property) {
+                $values[$column] ??= $describedRow?->$property ?? $camera?->{$column};
+            }
 
             if ($camera) {
                 $camera->fill($values);

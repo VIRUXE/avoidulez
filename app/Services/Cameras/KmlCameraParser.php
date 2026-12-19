@@ -7,12 +7,15 @@ use Generator;
 use XMLReader;
 
 /**
- * Streams camera placemarks out of the "London ULEZ" My Maps KML export.
+ * Streams camera placemarks out of the "London ULEZ" My Maps KML exports.
  *
- * Two shapes exist. The Juliemaps layers put everything in the name:
+ * Three shapes exist. The Juliemaps layers put everything in the name:
  *   "#1, Painted traf-box-exp-2-130, 28Mar24@00:21"
  * The ".csv" layers carry the same facts as ExtendedData values, plus an
  * optional later first-hand note in "my obs" ("15/05/24 Missing").
+ * The volunteer maps post bare updates, with no "#" and often no
+ * mount/type/bearing tail: "30 NO CAMERA 21DEC24",
+ * "1491, Live 13/03/2025", "5003 LIVE - ADDED 01FEB26".
  */
 class KmlCameraParser
 {
@@ -85,7 +88,7 @@ class KmlCameraParser
         }
         $description = trim((string) $node->description);
 
-        if (! preg_match('/^#(\d+)\b/', $name, $m)) {
+        if (! preg_match('/^#?(\d+)/', $name, $m)) {
             return null;
         }
         $id = (int) $m[1];
@@ -103,9 +106,23 @@ class KmlCameraParser
         $facts = $data['description'] ?? $name;
         $observed = $data['Latest obs'] ?? $name;
         $link = $data['link'] ?? $description;
+        $text = $this->stripId($facts);
 
-        if (! preg_match('/(?:^|[\s,])((?:[^\s,-]+\s+)*?)([A-Za-z]+)-([A-Za-z]+)-([A-Za-z]+)-(\w+)-(\d{1,3})(?=$|[\s,])/', $this->stripId($facts), $f)) {
-            return new ParsedCamera($id, $lat, $lng, $name, parsed: false);
+        if (! preg_match('/(?:^|[\s,])((?:[^\s,-]+\s+)*?)([A-Za-z]+)-([A-Za-z]+)-([A-Za-z]+)-(\w+)-(\d{1,3})(?=$|[\s,])/', $text, $f)) {
+            // The volunteer maps post bare updates: status words and a date,
+            // no mount/type/bearing tail.
+            $observedAt = $this->observedAt($text);
+
+            return new ParsedCamera(
+                sourceRef: $id,
+                lat: $lat,
+                lng: $lng,
+                rawName: $name,
+                rawStatus: $this->statusBeforeDate($text),
+                borough: $this->boroughFrom($link),
+                observedAt: $observedAt,
+                parsed: $observedAt !== null,
+            );
         }
 
         $rawStatus = trim($f[1]) !== '' ? trim($f[1]) : null;
@@ -129,7 +146,7 @@ class KmlCameraParser
             rawStatus: $rawStatus,
             mount: strtolower($f[2]),
             zoneCode: strtolower($f[4]),
-            borough: preg_match('/\b[a-z]{3}:([A-Z]+)\d*/', $link, $b) ? $b[1] : null,
+            borough: $this->boroughFrom($link),
             bearing: $bearing,
             observedAt: $observedAt,
         );
@@ -137,20 +154,67 @@ class KmlCameraParser
 
     private function stripId(string $facts): string
     {
-        return trim(preg_replace('/^#\d+\s*,?\s*/', '', trim($facts)));
+        return trim(preg_replace('/^#?\d+\s*,?\s*/', '', trim($facts)));
     }
 
-    /** "28Mar24@00:21" anywhere in the text. */
+    /**
+     * A date anywhere in the text: "28Mar24@00:21" (the time is optional, so
+     * "21DEC24" and "04apr26" match too) or "13/03/2025".
+     */
     private function observedAt(string $text): ?CarbonImmutable
     {
-        if (! preg_match('/(\d{1,2})([A-Za-z]{3})(\d{2})@(\d{1,2}):(\d{2})/', $text, $m)) {
-            return null;
-        }
-        $month = date_parse($m[2])['month'] ?? false;
-        if (! $month) {
-            return null;
+        if (preg_match('/(\d{1,2})\s*([A-Za-z]{3})\s*(\d{2,4})(?:@(\d{1,2}):(\d{2}))?/', $text, $m)) {
+            $month = date_parse($m[2])['month'] ?? false;
+            if ($month) {
+                $year = (int) $m[3];
+                if ($year < 100) {
+                    $year += 2000;
+                } elseif ($year > 2100) {
+                    // A mistyped year ("2525" for 2025): keep the first half.
+                    $year = 2000 + (int) substr((string) $year, 0, 2);
+                }
+
+                return CarbonImmutable::create(
+                    $year,
+                    $month,
+                    (int) $m[1],
+                    (int) ($m[4] ?? 0),
+                    (int) ($m[5] ?? 0),
+                    0,
+                    'UTC',
+                );
+            }
         }
 
-        return CarbonImmutable::create(2000 + (int) $m[3], $month, (int) $m[1], (int) $m[4], (int) $m[5], 0, 'UTC');
+        if (preg_match('#(\d{1,2})/(\d{1,2})/(\d{4})#', $text, $m)) {
+            return CarbonImmutable::create((int) $m[3], (int) $m[2], (int) $m[1], 0, 0, 0, 'UTC');
+        }
+
+        return null;
+    }
+
+    /** The status words that sit before the first date-like token: "COVERED 1MAR26" -> "COVERED", and "LIVE30DEC24" -> "LIVE". */
+    private function statusBeforeDate(string $text): ?string
+    {
+        $text = trim(preg_replace('/(?:(?<=\s)|(?<=[A-Za-z]))\d{1,2}\s*(?:\/\d{1,2}\/\d{2,4}|[A-Za-z0-9]{2,4}\s*\d{2,4})\s*.*$/', '', $text) ?? $text);
+
+        return $text !== '' ? $text : null;
+    }
+
+    /**
+     * The borough, from the juliemaps report link ("lez:BROMLEY2482") or a
+     * volunteer description that is just "<id> <BOROUGH>" ("30 BROMLEY").
+     */
+    private function boroughFrom(string $link): ?string
+    {
+        if (preg_match('/\b[a-z]{3}:([A-Z]+)\d*/', $link, $b)) {
+            return $b[1];
+        }
+
+        if (preg_match('/^\d+\s+([A-Za-z][A-Za-z ]*)\s*$/', $link, $b)) {
+            return strtoupper(trim($b[1]));
+        }
+
+        return null;
     }
 }
