@@ -54,7 +54,12 @@ class Camera extends Model
             ->where(fn (Builder $q) => $q->whereNull('zone_code')->orWhere('zone_code', '!=', 'lez'));
     }
 
-    /** The values history compares, as plain scalars. */
+    /** Google Maps opened in Street View at the camera. A link only: nothing of Google's is shown on this site. */
+    public function streetViewUrl(): string
+    {
+        return "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={$this->lat},{$this->lng}";
+    }
+
     /**
      * raw_status is the wording from the imported list ("Polecut", "LIVE").
      * Once the status is changed here it no longer describes the camera.
@@ -66,6 +71,7 @@ class Camera extends Model
         }
     }
 
+    /** The values history compares, as plain scalars. */
     public function editableSnapshot(): array
     {
         return [

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { googleMapsUrl } from '../../resources/js/planner/gmaps.js';
+import { googleMapsUrl, streetViewUrl } from '../../resources/js/planner/gmaps.js';
 import { haversineM } from '../../resources/js/router/geo.js';
 
 /** A straight west-to-east route with a point every ~70 m. */
@@ -50,4 +50,13 @@ test('waypoints follow the bends of the route, not the straight line', () => {
     for (const [lat, lng] of waypoints) {
         assert.ok(Math.abs(lat - 51.5) < 1e-4 || Math.abs(lng + 0.15) < 1e-4, `${lat},${lng} is on the route`);
     }
+});
+
+test('a Street View link opens Google Maps in Street View at the point', () => {
+    const url = new URL(streetViewUrl({ lat: 51.501234, lng: -0.125 }));
+
+    assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/@');
+    assert.equal(url.searchParams.get('api'), '1');
+    assert.equal(url.searchParams.get('map_action'), 'pano');
+    assert.equal(url.searchParams.get('viewpoint'), '51.501234,-0.125');
 });

@@ -29,7 +29,7 @@
                     <button type="button" class="govuk-service-navigation__toggle govuk-js-service-navigation-toggle" aria-controls="navigation" hidden aria-hidden="true">Menu</button>
                     <ul class="govuk-service-navigation__list" id="navigation">
                         @php
-                            $items = [['planner', 'Plan a route'], ['submissions.create', 'Report a camera']];
+                            $items = [['planner', 'Plan a route'], ['submissions.create', 'Report a camera'], ['recheck.index', 'Re-check cameras']];
                             if (auth()->check()) {
                                 $items[] = ['submissions.index', 'My submissions'];
                             }

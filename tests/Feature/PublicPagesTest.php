@@ -51,6 +51,14 @@ class PublicPagesTest extends TestCase
             ->assertSee('crowd-sourced');
     }
 
+    public function test_privacy_covers_near_me_and_street_view_links(): void
+    {
+        $this->get(route('privacy'))
+            ->assertSee('Show cameras near me')
+            ->assertSee('is not stored')
+            ->assertSee('Street View');
+    }
+
     public function test_privacy_says_how_to_ask_for_deletion(): void
     {
         $this->get('/privacy')->assertSee('href="mailto:hello@avoidulez.co.uk"', false);

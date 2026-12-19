@@ -39,3 +39,8 @@ export function googleMapsUrl(result) {
 
     return `https://www.google.com/maps/dir/?${params}`;
 }
+
+/** Google Maps opened in Street View at a point. A link only: nothing of Google's is shown on this site. */
+export function streetViewUrl(point) {
+    return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${point.lat},${point.lng}`;
+}

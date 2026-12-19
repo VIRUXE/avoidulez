@@ -1,6 +1,7 @@
 // The route planner page: wires the form, the map and the route-finding worker.
 
 import { search, inBbox } from './geocode.js';
+import { streetViewUrl } from './gmaps.js';
 import { createMap } from './map.js';
 import { renderError, renderResult, errorMessage } from './results.js';
 
@@ -40,6 +41,7 @@ const map = createMap(document.getElementById('map'), {
             <p><strong>Camera #${escapeHtml(camera.id)}</strong></p>
             <p>${disabled ? 'Reported disabled' : 'Avoided by routes'}: ${escapeHtml(camera.raw_status && camera.raw_status !== 'null' ? camera.raw_status : camera.status)}</p>
             <p>Last seen ${escapeHtml(formatDate(camera.last_observed_at && camera.last_observed_at !== 'null' ? camera.last_observed_at : null))}</p>
+            <p><a class="govuk-link" href="${escapeHtml(streetViewUrl(camera))}" target="_blank" rel="noopener noreferrer">Open in Street View</a></p>
             <p><a class="govuk-link" href="${escapeHtml(updateUrl)}">Suggest an update</a></p>`);
     },
 });

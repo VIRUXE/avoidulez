@@ -60,8 +60,11 @@ class CameraSubmissionResource extends Resource
                     ))
                     ->placeholder('—')->listWithLineBreaks(),
                 TextColumn::make('proposed')->label('Proposed')
-                    ->state(fn (CameraSubmission $record) => self::describe($record->proposed ?? []))
+                    ->state(fn (CameraSubmission $record) => $record->type === CameraSubmission::TYPE_UPDATE && ! $record->proposed
+                        ? ['Seen as recorded']
+                        : self::describe($record->proposed ?? []))
                     ->listWithLineBreaks(),
+                TextColumn::make('observed_at')->label('Image date')->date('F Y')->placeholder('Seen that day'),
                 TextColumn::make('note')->wrap()->limit(160)->placeholder('—'),
                 TextColumn::make('state')->badge()->color(fn (string $state) => match ($state) {
                     CameraSubmission::APPROVED => 'success',

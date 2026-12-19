@@ -45,6 +45,13 @@ class User extends Authenticatable implements FilamentUser
         return $this->role === self::ROLE_ADMIN;
     }
 
+    /** Admins review the queue themselves, so the limit on reports is not for them. */
+    public function hasReachedDailyLimit(): bool
+    {
+        return ! $this->isAdmin()
+            && $this->submissions()->where('created_at', '>', now()->subDay())->count() >= CameraSubmission::DAILY_LIMIT;
+    }
+
     public function isBanned(): bool
     {
         return $this->banned_at !== null;

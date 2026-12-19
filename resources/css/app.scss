@@ -39,6 +39,24 @@ $app-disabled: #6f777b;
     font-size: 1rem;
 }
 
+// GOV.UK gives some elements a display value, which would beat the hidden attribute.
+.app-recheck [hidden] {
+    display: none;
+}
+
+.app-recheck__buttons {
+    margin-bottom: 0;
+
+    .govuk-button {
+        margin-bottom: govuk-spacing(2);
+    }
+}
+
+.app-recheck__done {
+    margin-bottom: 0;
+    font-weight: bold;
+}
+
 .app-muted {
     color: $govuk-secondary-text-colour;
 }

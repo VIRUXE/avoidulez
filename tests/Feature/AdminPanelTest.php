@@ -85,6 +85,29 @@ class AdminPanelTest extends TestCase
             ->assertCanSeeTableRecords([$pending, $done]);
     }
 
+    public function test_the_queue_describes_a_sighting_and_its_image_date(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create();
+        CameraSubmission::factory()->create([
+            'type' => 'update', 'camera_id' => $camera->id, 'proposed' => [], 'observed_at' => '2025-05-01',
+        ]);
+
+        Livewire::test(ListCameraSubmissions::class)
+            ->assertSee('Seen as recorded')
+            ->assertSee('May 2025');
+    }
+
+    public function test_the_camera_list_links_each_camera_to_street_view(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.12]);
+
+        Livewire::test(ListCameras::class)
+            ->assertTableActionHasUrl('streetView', $camera->streetViewUrl(), $camera)
+            ->assertTableActionShouldOpenUrlInNewTab('streetView', $camera);
+    }
+
     public function test_approving_from_the_queue_changes_the_camera(): void
     {
         $admin = $this->admin();

@@ -41,8 +41,9 @@ class SubmissionReviewer
             $camera->fill($proposed);
             $camera->forgetImportedWordingIfStatusChanged();
             $camera->locally_modified = true;
-            // The report says how the camera was when it was sent; never move the date back.
-            $seen = $submission->created_at ?? now();
+            // The report says how the camera was when it was seen: on the day it was sent,
+            // unless it gives the date of a picture. Never move the date back.
+            $seen = $submission->observed_at ?? $submission->created_at ?? now();
             if (! $camera->last_observed_at || $seen->gt($camera->last_observed_at)) {
                 $camera->last_observed_at = $seen;
             }

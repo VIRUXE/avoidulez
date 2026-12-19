@@ -89,6 +89,12 @@ class CameraResource extends Resource
                     ]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Close'),
+                Action::make('streetView')
+                    ->label('Street View')
+                    ->icon(Heroicon::OutlinedEye)
+                    ->color('gray')
+                    ->url(fn (Camera $record) => $record->streetViewUrl())
+                    ->openUrlInNewTab(),
                 EditAction::make(),
                 Action::make('markRemoved')
                     ->label('Mark removed')

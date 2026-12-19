@@ -113,10 +113,8 @@ class SubmissionController extends Controller
 
     private function enforceDailyLimit(Request $request): void
     {
-        $recent = $request->user()->submissions()->where('created_at', '>', now()->subDay())->count();
-
         abort_if(
-            $recent >= CameraSubmission::DAILY_LIMIT,
+            $request->user()->hasReachedDailyLimit(),
             429,
             'You have sent '.CameraSubmission::DAILY_LIMIT.' reports in the last 24 hours. Try again tomorrow.',
         );

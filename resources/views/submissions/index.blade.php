@@ -25,6 +25,12 @@
                     <td class="govuk-table__cell">{{ $s->created_at->format('j M Y') }}</td>
                     <td class="govuk-table__cell">
                         {{ $s->type === 'new' ? 'New camera' : 'Update to camera #'.$s->camera_id }}
+                        @if ($s->type === 'update' && $s->proposed === [])
+                            <br><span class="app-muted">Seen as recorded</span>
+                        @endif
+                        @if ($s->observed_at)
+                            <br><span class="app-muted">Street View image from {{ $s->observed_at->format('F Y') }}</span>
+                        @endif
                         @foreach ($s->proposed as $field => $value)
                             <br><span class="app-muted">{{ $field }}: {{ $value }}</span>
                         @endforeach

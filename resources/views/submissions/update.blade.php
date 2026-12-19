@@ -20,6 +20,10 @@
                 <dt class="govuk-summary-list__key">Last seen</dt>
                 <dd class="govuk-summary-list__value">{{ $camera->last_observed_at?->format('j F Y') ?? 'Not known' }}</dd>
             </div>
+            <div class="govuk-summary-list__row">
+                <dt class="govuk-summary-list__key">Check it</dt>
+                <dd class="govuk-summary-list__value"><a class="govuk-link" href="{{ $camera->streetViewUrl() }}" target="_blank" rel="noopener noreferrer">Open in Street View (opens in a new tab)</a></dd>
+            </div>
         </dl>
 
         <p class="govuk-body">Change what is wrong and leave the rest.</p>
