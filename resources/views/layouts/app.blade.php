@@ -7,6 +7,8 @@
     <meta name="theme-color" content="#1d70b8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="base-url" content="{{ url('/') }}">
+    @includeIf('partials.seo')
+    @includeIf('partials.opengraph')
     @vite(['resources/css/app.scss', 'resources/js/app.js'])
     @stack('head')
 </head>
