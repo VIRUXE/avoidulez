@@ -90,4 +90,11 @@ class OpenGraphTest extends TestCase
 
         return null;
     }
+
+    public function test_the_share_image_alt_text_describes_the_logo(): void
+    {
+        $this->get('/')
+            ->assertSee('a white route arrow curving over a red camera', false)
+            ->assertDontSee('red camera dot', false);
+    }
 }

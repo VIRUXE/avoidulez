@@ -4,7 +4,7 @@
     $ogTitle = trim($__env->yieldContent('og_title')) ?: (request()->routeIs('planner') ? $ogHome : ($ogPageTitle ? $ogPageTitle.' – '.config('app.name') : $ogHome));
     $ogDescription = trim($__env->yieldContent('description')) ?: 'Free London route planner. Enter a start and a destination and get a driving route planned around the ULEZ cameras we know of. Not affiliated with TfL.';
     $ogImage = asset('og-image.png');
-    $ogImageAlt = 'Avoid ULEZ: a route line bending around a red camera dot, from a green start to a black end.';
+    $ogImageAlt = 'Avoid ULEZ logo: a white route arrow curving over a red camera on a blue background.';
     $fbAppId = config('services.facebook.client_id');
 @endphp
     <meta property="og:type" content="website">
