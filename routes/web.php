@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraApiController;
+use App\Http\Controllers\PlannerStatController;
 use App\Http\Controllers\LocalAuthController;
 use App\Http\Controllers\RecheckController;
 use App\Http\Controllers\SubmissionController;
@@ -11,7 +12,16 @@ Route::view('/', 'planner')->name('planner');
 Route::view('/about', 'about')->name('about');
 Route::view('/privacy', 'privacy')->name('privacy');
 
+Route::get('/sitemap.xml', fn () => response(
+    '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n"
+    .collect(['planner', 'about', 'privacy'])->map(fn ($r) => '  <url><loc>'.e(route($r)).'</loc></url>')->implode("\n")
+    ."\n</urlset>\n",
+    200,
+    ['Content-Type' => 'application/xml']
+))->name('sitemap');
+
 Route::get('/api/cameras', CameraApiController::class)->name('api.cameras');
+Route::post('/api/stats', PlannerStatController::class)->middleware('throttle:30,1')->name('api.stats');
 
 Route::get('/sign-in', [AuthController::class, 'show'])->name('sign-in');
 Route::post('/sign-out', [AuthController::class, 'signOut'])->name('sign-out');

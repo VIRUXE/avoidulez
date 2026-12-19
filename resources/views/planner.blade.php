@@ -1,9 +1,34 @@
 @extends('layouts.app')
 @section('container-class', 'app-width-container--wide')
+@section('title', 'ULEZ camera route planner for London')
+@section('robots', 'index,follow')
+@section('description', 'Free ULEZ camera route planner for London. Enter two places and get a driving route planned around the ULEZ cameras we know of. The charge still applies.')
+@section('structured-data')
+@php
+$graph = [
+    '@context' => 'https://schema.org',
+    '@graph' => [
+        ['@type' => 'WebSite', '@id' => url('/').'#website', 'url' => url('/'), 'name' => config('app.name'), 'inLanguage' => 'en-GB'],
+        [
+            '@type' => 'WebApplication', '@id' => url('/').'#app', 'name' => config('app.name'), 'url' => url('/'),
+            'description' => 'A free route planner that finds driving routes across London that avoid known ULEZ cameras.',
+            'applicationCategory' => 'TravelApplication', 'operatingSystem' => 'Any',
+            'browserRequirements' => 'Requires JavaScript', 'inLanguage' => 'en-GB',
+            'areaServed' => ['@type' => 'City', 'name' => 'London'],
+            'isAccessibleForFree' => true,
+            'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'GBP'],
+            'isPartOf' => ['@id' => url('/').'#website'],
+        ],
+    ],
+];
+@endphp
+{!! json_encode($graph, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}
+@endsection
 
 @section('content')
 <div id="planner" class="app-planner"
      data-cameras-url="{{ route('api.cameras') }}"
+     data-stats-url="{{ route('api.stats') }}"
      data-about-url="{{ route('about') }}"
      data-graph-manifest-url="{{ asset('graph/manifest.json') }}"
      data-update-url-template="{{ url('/cameras/__ID__/update') }}">

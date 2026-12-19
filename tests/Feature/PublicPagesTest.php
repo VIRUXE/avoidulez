@@ -59,6 +59,13 @@ class PublicPagesTest extends TestCase
             ->assertSee('Street View');
     }
 
+    public function test_privacy_explains_the_anonymous_counters(): void
+    {
+        $this->get('/privacy')->assertOk()
+            ->assertSee('We count how many routes are planned each day')
+            ->assertSee('no places, no routes and nothing that identifies you');
+    }
+
     public function test_privacy_says_how_to_ask_for_deletion(): void
     {
         $this->get('/privacy')->assertSee('href="mailto:hello@avoidulez.co.uk"', false);
@@ -86,6 +93,7 @@ class PublicPagesTest extends TestCase
             ->assertSee('<meta name="base-url" content="'.url('/').'">', false)
             ->assertSee('id="planner"', false)
             ->assertSee('data-cameras-url="'.route('api.cameras').'"', false)
+            ->assertSee('data-stats-url="'.route('api.stats').'"', false)
             ->assertSee('data-graph-manifest-url="'.asset('graph/manifest.json').'"', false)
             ->assertSee('Avoid disabled cameras too')
             ->assertSee('Plan route');

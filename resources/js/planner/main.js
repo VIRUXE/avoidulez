@@ -4,6 +4,7 @@ import { search, inBbox } from './geocode.js';
 import { streetViewUrl } from './gmaps.js';
 import { createMap } from './map.js';
 import { renderError, renderResult, errorMessage } from './results.js';
+import { outcomeOf, sendStat } from './stats.js';
 
 const root = document.getElementById('planner');
 const form = document.getElementById('planner-form');
@@ -50,8 +51,15 @@ const map = createMap(document.getElementById('map'), {
 
 const worker = new Worker(new URL('../router/worker.js', import.meta.url), { type: 'module' });
 
+const statTarget = {
+    url: root.dataset.statsUrl,
+    token: document.querySelector('meta[name="csrf-token"]')?.content,
+};
+let loadStartedAt = 0;
+
 function startWorker() {
     state.ready = false;
+    loadStartedAt = performance.now();
     setPlanEnabled(false);
     statusBox.innerHTML = `
         <p class="govuk-body-s" id="planner-progress-text">Loading the road map…</p>
@@ -71,6 +79,7 @@ worker.onmessage = ({ data }) => {
         }
     } else if (data.type === 'ready') {
         state.ready = true;
+        sendStat('graph_loaded', { ...statTarget, ms: performance.now() - loadStartedAt });
         if (Array.isArray(data.meta?.bbox)) state.bbox = data.meta.bbox;
         statusBox.innerHTML = '';
         setPlanEnabled(true);
@@ -275,6 +284,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 function showResult(result) {
+    sendStat(outcomeOf(result), statTarget);
     if (!result.ok) {
         resultBox.innerHTML = renderError(result.error);
         map.setRoute(null);

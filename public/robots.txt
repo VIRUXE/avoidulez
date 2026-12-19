@@ -1,2 +1,9 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /auth
+Disallow: /api
+Disallow: /submissions
+Disallow: /cameras
+Disallow: /sign-in
+
+Sitemap: https://avoidulez.co.uk/sitemap.xml

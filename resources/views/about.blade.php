@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', 'About')
+@section('robots', 'index,follow')
+@section('description', 'How Avoid ULEZ plans London driving routes around known ULEZ cameras, where the camera data comes from, and what the tool cannot tell you.')
 
 @section('content')
 <div class="govuk-grid-row">

@@ -64,6 +64,26 @@ class AdminPanelTest extends TestCase
             ->assertSee('Pending submissions')->assertSee('Cameras')->assertSee('Users')->assertSee('Last camera change');
     }
 
+    public function test_the_dashboard_shows_the_last_weeks_planner_counters(): void
+    {
+        $this->admin();
+        $today = now()->toDateString();
+        \App\Models\PlannerStat::insert([
+            ['day' => $today, 'event' => 'route_clear', 'count' => 6, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'route_caution', 'count' => 1, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'route_cameras', 'count' => 2, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'route_none', 'count' => 1, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'graph_loaded', 'count' => 4, 'total_ms' => 10000],
+            ['day' => now()->subDays(30)->toDateString(), 'event' => 'route_clear', 'count' => 500, 'total_ms' => 0],
+        ]);
+
+        $this->get('/admin')->assertOk()
+            ->assertSee('Routes planned, last 7 days')
+            ->assertSee('6 camera-free, 1 past disabled cameras, 2 past working cameras, 1 failed')
+            ->assertSee('Road map load, last 7 days')->assertSee('2.5 s')
+            ->assertSee('average over 4 loads');
+    }
+
     public function test_no_admin_page_offers_to_create_submissions_or_users(): void
     {
         $this->admin();
