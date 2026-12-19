@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['not-banned' => \App\Http\Middleware\EnsureNotBanned::class]);
         $middleware->redirectGuestsTo(fn () => route('sign-in'));
+        // The scanner authenticates with X-Feed-Token and sends no cookies,
+        // so a session-bound CSRF token is meaningless for this route.
+        $middleware->validateCsrfTokens(except: ['api/feeds']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
