@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Where the site's source code lives; linked from the footer.
+    'source_url' => env('APP_SOURCE_URL', 'https://github.com/VIRUXE/avoidulez'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

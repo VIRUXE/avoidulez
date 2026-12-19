@@ -19,6 +19,8 @@ class PublicPagesTest extends TestCase
             $this->get($page)->assertOk()
                 ->assertSee('Not affiliated with TfL or the UK government')
                 ->assertDontSee('juliemaps')
+                ->assertSee('open source')
+                ->assertSee('href="https://github.com/VIRUXE/avoidulez"', false)
                 ->assertSee('OpenStreetMap contributors')
                 ->assertSee('Avoid ULEZ');
         }
