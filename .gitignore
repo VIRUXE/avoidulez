@@ -31,3 +31,6 @@ Homestead.yaml
 Thumbs.db
 /data/osm/
 /public/graph/
+# The Facebook group scanner lives here on disk only; it has its own local
+# git repo and is deliberately kept out of the GitHub repository.
+/extension/
