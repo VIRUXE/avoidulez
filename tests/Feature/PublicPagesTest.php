@@ -51,6 +51,11 @@ class PublicPagesTest extends TestCase
             ->assertSee('crowd-sourced');
     }
 
+    public function test_privacy_says_how_to_ask_for_deletion(): void
+    {
+        $this->get('/privacy')->assertSee('href="mailto:hello@avoidulez.co.uk"', false);
+    }
+
     public function test_privacy_lists_what_is_stored(): void
     {
         $this->get('/privacy')->assertSee('name')->assertSee('email')->assertSee('one cookie');

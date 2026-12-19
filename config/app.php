@@ -18,6 +18,9 @@ return [
     // Where the site's source code lives; linked from the footer.
     'source_url' => env('APP_SOURCE_URL', 'https://github.com/VIRUXE/avoidulez'),
 
+    // Address shown on the privacy page for questions and deletion requests.
+    'contact_email' => env('APP_CONTACT_EMAIL', 'hello@avoidulez.co.uk'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

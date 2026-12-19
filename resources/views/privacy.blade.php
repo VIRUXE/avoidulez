@@ -23,7 +23,7 @@
         <p class="govuk-body">This site sets one cookie, which keeps you signed in and protects forms. There are no advertising or tracking cookies.</p>
 
         <h2 class="govuk-heading-m">Removing your data</h2>
-        <p class="govuk-body">Ask the site owner to delete your account and your reports.</p>
+        <p class="govuk-body">To have your account and your reports deleted, or to ask anything about your data, email <a class="govuk-link" href="mailto:{{ config('app.contact_email') }}">{{ config('app.contact_email') }}</a>.</p>
     </div>
 </div>
 @endsection
