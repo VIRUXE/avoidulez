@@ -9,7 +9,8 @@ if grep -q '^APP_ENV=local' .env; then
     exit 1
 fi
 
-git pull --ff-only
+# The checkout belongs to the web server's user; root may still update it.
+git -c safe.directory="$PWD" pull --ff-only
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 npm ci
 npm run build
@@ -21,4 +22,4 @@ chown -R www-data:www-data storage bootstrap/cache
 if [ ! -f public/graph/manifest.json ]; then
     echo "Note: public/graph is empty. Copy the road graph there (see README)." >&2
 fi
-echo "Deployed $(git rev-parse --short HEAD)."
+echo "Deployed $(git -c safe.directory="$PWD" rev-parse --short HEAD)."
