@@ -9,9 +9,16 @@ $app-avoid: #d4351c;
 $app-disabled: #6f777b;
 
 .app-header__name {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
     font-weight: 700;
     font-size: 1.5rem;
     text-decoration: none;
+}
+
+.app-header__mark {
+    border-radius: 6px;
 }
 
 .app-nav__end {

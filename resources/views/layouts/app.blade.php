@@ -5,6 +5,9 @@
     <title>@hasSection('title')@yield('title') – @endif{{ config('app.name') }}</title>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#1d70b8">
+    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('icons/icon-32.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/icon-180.png') }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="base-url" content="{{ url('/') }}">
     @includeIf('partials.seo')
@@ -19,7 +22,7 @@
     <div class="govuk-generic-header">
         <div class="govuk-generic-header__container govuk-width-container">
             <div class="govuk-generic-header__logo">
-                <a href="{{ route('planner') }}" class="govuk-generic-header__homepage-link app-header__name">Avoid ULEZ</a>
+                <a href="{{ route('planner') }}" class="govuk-generic-header__homepage-link app-header__name"><img class="app-header__mark" src="{{ asset('icons/icon-192.png') }}" alt="" width="32" height="32">Avoid ULEZ</a>
             </div>
         </div>
     </div>
