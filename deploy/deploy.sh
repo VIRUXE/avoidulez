@@ -14,6 +14,8 @@ git -c safe.directory="$PWD" pull --ff-only
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 npm ci
 npm run build
+# Only the build needs these, and the server is short of disk.
+rm -rf node_modules
 php artisan migrate --force
 php artisan filament:assets
 php artisan optimize
