@@ -30,7 +30,7 @@ class CameraSubmission extends Model
 
     protected function casts(): array
     {
-        return ['proposed' => 'array', 'reviewed_at' => 'datetime', 'observed_at' => 'date'];
+        return ['proposed' => 'array', 'origin' => 'array', 'reviewed_at' => 'datetime', 'observed_at' => 'date'];
     }
 
     public function user(): BelongsTo

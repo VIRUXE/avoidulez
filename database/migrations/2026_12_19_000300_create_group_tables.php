@@ -21,6 +21,9 @@ return new class extends Migration
             $table->unsignedInteger('comment_count')->default(0);
             $table->json('photos')->nullable();
             $table->timestamp('last_scanned_at')->nullable();
+            // When the text was last read for camera mentions, so a better
+            // parser can be run over old posts by clearing this column.
+            $table->timestamp('parsed_at')->nullable();
             $table->timestamps();
         });
 

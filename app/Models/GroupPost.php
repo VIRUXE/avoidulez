@@ -15,6 +15,7 @@ class GroupPost extends Model
         return [
             'posted_at' => 'datetime',
             'last_scanned_at' => 'datetime',
+            'parsed_at' => 'datetime',
             'photos' => 'array',
         ];
     }
