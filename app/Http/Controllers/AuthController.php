@@ -22,7 +22,7 @@ class AuthController extends Controller
             'localSignIn' => LocalAuthController::isAllowed(),
             'providers' => array_filter(
                 ['google' => 'Google', 'facebook' => 'Facebook'],
-                fn (string $provider) => $this->isSetUp($provider),
+                fn (string $provider) => $this->isSetUp($provider) && ! config("services.$provider.hidden"),
                 ARRAY_FILTER_USE_KEY,
             ),
         ]);

@@ -46,4 +46,17 @@ class SignInAvailabilityTest extends TestCase
         $this->get(route('auth.redirect', 'google'))->assertNotFound();
         $this->get(route('auth.callback', 'google'))->assertNotFound();
     }
+
+    public function test_a_hidden_provider_is_not_offered_but_still_works_by_direct_link(): void
+    {
+        $this->keys('g-key', 'f-key');
+        config(['services.facebook.hidden' => true]);
+
+        $this->get(route('sign-in'))
+            ->assertOk()
+            ->assertSee('Sign in with Google')
+            ->assertDontSee('Sign in with Facebook');
+
+        $this->get(route('auth.redirect', 'facebook'))->assertRedirectContains('facebook.com');
+    }
 }

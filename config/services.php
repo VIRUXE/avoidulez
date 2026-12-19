@@ -45,6 +45,8 @@ return [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
         'redirect' => '/auth/facebook/callback',
+        // Hides the button on the sign-in page; the sign-in routes keep working.
+        'hidden' => (bool) env('FACEBOOK_SIGN_IN_HIDDEN', false),
     ],
 
 ];
