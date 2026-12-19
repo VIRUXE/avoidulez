@@ -33,6 +33,18 @@ Route::post('/api/feeds', FeedController::class)
 Route::options('/api/feeds', fn () => response('', 204))
     ->middleware(FeedCors::class);
 
+// TEMPORARY probe — remove after diagnosing the php-fpm JSON body.
+Route::match(['get', 'post'], '/probe-ulez', function (Illuminate\Http\Request $request) {
+    return response()->json([
+        'server_ct' => $_SERVER['CONTENT_TYPE'] ?? null,
+        'server_cl' => $_SERVER['CONTENT_LENGTH'] ?? null,
+        'isJson' => $request->isJson(),
+        'post' => $request->post(),
+        'input' => $request->getContent(),
+        'all' => $request->all(),
+    ]);
+})->name('probe-ulez');
+
 Route::get('/sign-in', [AuthController::class, 'show'])->name('sign-in');
 Route::post('/sign-out', [AuthController::class, 'signOut'])->name('sign-out');
 Route::get('/auth/{provider}/redirect', [AuthController::class, 'redirect'])
