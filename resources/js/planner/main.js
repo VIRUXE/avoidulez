@@ -12,7 +12,7 @@ const statusBox = document.getElementById('planner-status');
 const resultBox = document.getElementById('planner-result');
 const planButton = document.getElementById('plan-route');
 const dataDate = document.getElementById('planner-data-date');
-const avoidDisabled = document.getElementById('avoid-disabled');
+const allowDisabled = document.getElementById('allow-disabled');
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const formatDate = (iso) => (iso
@@ -279,7 +279,7 @@ form.addEventListener('submit', async (event) => {
     state.requestId++;
     worker.postMessage({
         type: 'route', id: state.requestId,
-        from: state.points.from, to: state.points.to, avoidDisabled: avoidDisabled.checked,
+        from: state.points.from, to: state.points.to, avoidDisabled: !allowDisabled.checked,
     });
 });
 
@@ -297,7 +297,7 @@ function showResult(result) {
 }
 
 // Changing the tick box re-plans a route that is already showing.
-avoidDisabled.addEventListener('change', () => {
+allowDisabled.addEventListener('change', () => {
     if (state.ready && state.points.from && state.points.to && resultBox.innerHTML !== '') form.requestSubmit();
 });
 

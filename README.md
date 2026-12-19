@@ -113,9 +113,9 @@ relative path, so nothing needs rebuilding for a different path.
 - `resources/js/router/` runs in a Web Worker. It downloads the graph and the
   camera list, marks every road within 20 metres of a camera, and finds the
   fastest route that passes the fewest cameras.
-- Cameras reported destroyed or covered are passed with a warning unless
-  "Avoid disabled cameras too" is ticked.
-- LEZ-only cameras are stored but never used by the planner.
+- Cameras reported destroyed or covered are avoided too, unless "Allow routes
+  past cameras reported disabled" is ticked; then they are passed with a warning.
+- LEZ cameras are avoided like any other.
 
 Journey times come from speed limits, with no traffic, so they are rougher
 than a sat-nav's.

@@ -63,9 +63,9 @@ $graph = [
             <div class="govuk-form-group">
                 <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
                     <div class="govuk-checkboxes__item">
-                        <input class="govuk-checkboxes__input" id="avoid-disabled" name="avoid-disabled" type="checkbox" aria-describedby="avoid-disabled-hint">
-                        <label class="govuk-label govuk-checkboxes__label" for="avoid-disabled">Avoid disabled cameras too</label>
-                        <div id="avoid-disabled-hint" class="govuk-hint govuk-checkboxes__hint">Cameras reported as destroyed or covered. They may have been repaired since.</div>
+                        <input class="govuk-checkboxes__input" id="allow-disabled" name="allow-disabled" type="checkbox" aria-describedby="allow-disabled-hint">
+                        <label class="govuk-label govuk-checkboxes__label" for="allow-disabled">Allow routes past cameras reported disabled</label>
+                        <div id="allow-disabled-hint" class="govuk-hint govuk-checkboxes__hint">Cameras reported as destroyed or covered in 2023–24. Many have been repaired since, so leave this off unless you know the camera is still out.</div>
                     </div>
                 </div>
             </div>

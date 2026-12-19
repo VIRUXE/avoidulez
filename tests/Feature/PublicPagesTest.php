@@ -95,7 +95,7 @@ class PublicPagesTest extends TestCase
             ->assertSee('data-cameras-url="'.route('api.cameras').'"', false)
             ->assertSee('data-stats-url="'.route('api.stats').'"', false)
             ->assertSee('data-graph-manifest-url="'.asset('graph/manifest.json').'"', false)
-            ->assertSee('Avoid disabled cameras too')
+            ->assertSee('Allow routes past cameras reported disabled')
             ->assertSee('Plan route');
     }
 
@@ -128,5 +128,17 @@ class PublicPagesTest extends TestCase
     public function test_missing_pages_use_the_site_layout(): void
     {
         $this->get('/nope')->assertNotFound()->assertSee('Page not found')->assertSee('Avoid ULEZ');
+    }
+
+    public function test_the_planner_avoids_disabled_cameras_unless_the_visitor_allows_them(): void
+    {
+        $this->get('/')
+            ->assertSee('id="allow-disabled"', false)
+            ->assertSee('Allow routes past cameras reported disabled')
+            ->assertDontSee('Avoid disabled cameras too');
+
+        $this->get('/about')
+            ->assertSee('Allow routes past cameras reported disabled')
+            ->assertDontSee('Avoid disabled cameras too');
     }
 }

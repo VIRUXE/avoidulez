@@ -29,7 +29,7 @@
         <ul class="govuk-list govuk-list--bullet">
             <li>Many reports date from 2023 and 2024. Cameras are added, moved and repaired all the time.</li>
             <li>A route shown with “no known cameras” only means no camera on our list. There may be cameras nobody has reported, including mobile ones.</li>
-            <li>Cameras reported as destroyed or covered are not avoided unless you tick “Avoid disabled cameras too”. They may be working again.</li>
+            <li>Cameras reported as destroyed or covered are still avoided, because many have been repaired since. Tick “Allow routes past cameras reported disabled” to route past them, with a warning.</li>
             <li>Journey times are estimates from speed limits. They do not include traffic.</li>
             <li>Only Greater London is covered.</li>
         </ul>
