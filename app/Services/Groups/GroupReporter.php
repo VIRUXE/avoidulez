@@ -21,25 +21,23 @@ use Illuminate\Support\Facades\DB;
  * parser finds becomes a report: applied straight away when it is unambiguous
  * (a camera we know, or coordinates), queued for review when it is not.
  */
-class GroupPostSync
+class GroupReporter
 {
     private const SUMMARY_ITEMS_MAX = 60;
 
     public function __construct(
         private GroupUpdateParser $parser,
         private SubmissionReviewer $reviewer,
-    ) {
-    }
+    ) {}
 
     /**
-     * @param array       $payload the validated request body
-     * @param string|null $mode    auto | apply | review; null uses the config
-     *
+     * @param  array  $payload  the validated request body
+     * @param  string|null  $mode  auto | apply | review; null uses the config
      * @return array the summary the extension shows
      */
-    public function sync(array $payload, ?string $mode = null): array
+    public function report(array $payload, ?string $mode = null): array
     {
-        $mode = $mode ?? config('group.sync_mode', 'auto');
+        $mode = $mode ?? config('group.mode', 'auto');
         $user = $this->groupUser();
 
         $summary = [
@@ -56,7 +54,7 @@ class GroupPostSync
 
         foreach ($payload['posts'] ?? [] as $postData) {
             DB::transaction(function () use ($postData, $user, $mode, &$summary, &$lastReport) {
-                $this->syncPost($postData, $user, $mode, $summary, $lastReport);
+                $this->reportPost($postData, $user, $mode, $summary, $lastReport);
             });
         }
 
@@ -64,10 +62,10 @@ class GroupPostSync
     }
 
     /**
-     * @param array $data    one post from the payload
-     * @param array $summary passed by reference; counts go up as posts go in
+     * @param  array  $data  one post from the payload
+     * @param  array  $summary  passed by reference; counts go up as posts go in
      */
-    private function syncPost(array $data, User $user, string $mode, array &$summary, array &$lastReport): void
+    private function reportPost(array $data, User $user, string $mode, array &$summary, array &$lastReport): void
     {
         $post = GroupPost::query()->firstOrNew(['fb_post_id' => $data['fb_id']]);
         $isNew = ! $post->exists;

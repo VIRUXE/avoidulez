@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Groups\GroupPostSync;
+use App\Services\Groups\GroupReporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,15 +12,15 @@ use Illuminate\Validation\Rule;
  * what it saw in the group; this checks the token, validates the shape and
  * answers with the summary the extension shows its owner.
  */
-class GroupSyncController extends Controller
+class GroupController extends Controller
 {
-    public function __invoke(Request $request, GroupPostSync $sync): JsonResponse
+    public function __invoke(Request $request, GroupReporter $reporter): JsonResponse
     {
-        $configured = (string) config('group.sync_token', '');
+        $configured = (string) config('group.token', '');
 
         if ($configured === '') {
             return response()->json([
-                'message' => 'Group sync is not configured on this site: GROUP_SYNC_TOKEN is empty.',
+                'message' => 'The group endpoint is not configured on this site: GROUP_TOKEN is empty.',
             ], 503);
         }
 
@@ -56,6 +56,6 @@ class GroupSyncController extends Controller
             'posts.*.comments.*.photos.*' => ['string', 'max:600'],
         ]);
 
-        return response()->json($sync->sync($data, $data['mode'] ?? null));
+        return response()->json($reporter->report($data, $data['mode'] ?? null));
     }
 }

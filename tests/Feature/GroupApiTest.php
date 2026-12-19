@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class GroupSyncTest extends TestCase
+class GroupApiTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -21,7 +21,7 @@ class GroupSyncTest extends TestCase
     {
         parent::setUp();
 
-        config(['group.sync_token' => self::TOKEN]);
+        config(['group.token' => self::TOKEN]);
     }
 
     private function fbPost(array $overrides = []): array
@@ -42,31 +42,31 @@ class GroupSyncTest extends TestCase
         return ['mode' => $mode, 'scanned_at' => '2026-12-19T09:00:00Z', 'posts' => $posts];
     }
 
-    private function sync(array $payload, string $token = self::TOKEN)
+    private function send(array $payload, string $token = self::TOKEN)
     {
-        return $this->postJson('/api/group-sync', $payload, ['X-Group-Token' => $token]);
+        return $this->postJson('/api/group', $payload, ['X-Group-Token' => $token]);
     }
 
-    public function test_sync_is_refused_when_no_token_is_configured(): void
+    public function test_an_unconfigured_endpoint_refuses_everything(): void
     {
-        config(['group.sync_token' => '']);
+        config(['group.token' => '']);
 
-        $this->postJson('/api/group-sync', $this->payload([$this->fbPost()]))->assertStatus(503);
+        $this->postJson('/api/group', $this->payload([$this->fbPost()]))->assertStatus(503);
     }
 
     public function test_a_wrong_token_is_refused(): void
     {
-        $this->sync($this->payload([$this->fbPost()]), 'wrong-token')->assertStatus(401);
+        $this->send($this->payload([$this->fbPost()]), 'wrong-token')->assertStatus(401);
     }
 
     public function test_the_token_can_come_from_the_authorization_header(): void
     {
-        $this->postJson('/api/group-sync', $this->payload([]), ['Authorization' => 'Bearer '.self::TOKEN])->assertOk();
+        $this->postJson('/api/group', $this->payload([]), ['Authorization' => 'Bearer '.self::TOKEN])->assertOk();
     }
 
     public function test_an_empty_post_list_is_a_valid_connection_test(): void
     {
-        $this->sync($this->payload([]))
+        $this->send($this->payload([]))
             ->assertOk()
             ->assertJsonPath('posts.new', 0)
             ->assertJsonPath('updates.applied', 0)
@@ -78,7 +78,7 @@ class GroupSyncTest extends TestCase
     {
         $camera = Camera::factory()->create(['source_ref' => 1234]);
 
-        $this->sync($this->payload([$this->fbPost()]))
+        $this->send($this->payload([$this->fbPost()]))
             ->assertOk()
             ->assertJsonPath('posts.new', 1)
             ->assertJsonPath('updates.applied', 1);
@@ -109,7 +109,7 @@ class GroupSyncTest extends TestCase
     {
         $camera = Camera::factory()->create(['source_ref' => 1234]);
 
-        $this->sync($this->payload([$this->fbPost()], 'review'))
+        $this->send($this->payload([$this->fbPost()], 'review'))
             ->assertOk()
             ->assertJsonPath('updates.pending', 1)
             ->assertJsonPath('updates.applied', 0);
@@ -124,9 +124,9 @@ class GroupSyncTest extends TestCase
 
         $payload = $this->payload([$this->fbPost()]);
 
-        $this->sync($payload)->assertJsonPath('updates.applied', 1);
+        $this->send($payload)->assertJsonPath('updates.applied', 1);
 
-        $this->sync($payload)
+        $this->send($payload)
             ->assertOk()
             ->assertJsonPath('posts.new', 0)
             ->assertJsonPath('posts.seen', 1)
@@ -140,11 +140,11 @@ class GroupSyncTest extends TestCase
     {
         $camera = Camera::factory()->create(['source_ref' => 1234]);
 
-        $this->sync($this->payload([$this->fbPost()]));
+        $this->send($this->payload([$this->fbPost()]));
 
         $comment = ['fb_id' => 'c1', 'author' => 'Sam', 'posted_at' => '2026-12-19T08:00:00Z', 'text' => '#1234 replaced, working again', 'photos' => []];
 
-        $this->sync($this->payload([$this->fbPost(['comments' => [$comment]])]))
+        $this->send($this->payload([$this->fbPost(['comments' => [$comment]])]))
             ->assertOk()
             ->assertJsonPath('comments.new', 1)
             ->assertJsonPath('updates.applied', 1);
@@ -157,11 +157,11 @@ class GroupSyncTest extends TestCase
     {
         $camera = Camera::factory()->create(['source_ref' => 1234]);
 
-        $this->sync($this->payload([$this->fbPost()]));
+        $this->send($this->payload([$this->fbPost()]));
 
         $comment = ['fb_id' => 'c2', 'author' => 'Sam', 'posted_at' => '2026-12-19T08:00:00Z', 'text' => 'still there', 'photos' => []];
 
-        $this->sync($this->payload([$this->fbPost(['comments' => [$comment]])]))
+        $this->send($this->payload([$this->fbPost(['comments' => [$comment]])]))
             ->assertOk()
             ->assertJsonPath('comments.new', 1)
             ->assertJsonPath('updates.applied', 1);
@@ -182,9 +182,9 @@ class GroupSyncTest extends TestCase
     {
         $camera = Camera::factory()->create(['source_ref' => 1234]);
 
-        $this->sync($this->payload([$this->fbPost()]));
+        $this->send($this->payload([$this->fbPost()]));
 
-        $this->sync($this->payload([$this->fbPost(['text' => '#1234 replaced, working again'])]))
+        $this->send($this->payload([$this->fbPost(['text' => '#1234 replaced, working again'])]))
             ->assertOk()
             ->assertJsonPath('updates.applied', 1);
 
@@ -193,7 +193,7 @@ class GroupSyncTest extends TestCase
 
     public function test_an_unknown_camera_number_waits_for_a_person(): void
     {
-        $this->sync($this->payload([$this->fbPost(['text' => '#9999 painted over'])]))
+        $this->send($this->payload([$this->fbPost(['text' => '#9999 painted over'])]))
             ->assertOk()
             ->assertJsonPath('updates.pending', 1)
             ->assertJsonPath('updates.applied', 0);
@@ -205,7 +205,7 @@ class GroupSyncTest extends TestCase
         $this->assertStringContainsString('#9999', $submission->note);
 
         // It waits in review mode too.
-        $this->sync($this->payload([$this->fbPost(['fb_id' => '222', 'text' => '#9999 painted over'])], 'review'))
+        $this->send($this->payload([$this->fbPost(['fb_id' => '222', 'text' => '#9999 painted over'])], 'review'))
             ->assertJsonPath('updates.pending', 1);
 
         $this->assertSame(2, CameraSubmission::count());
@@ -213,7 +213,7 @@ class GroupSyncTest extends TestCase
 
     public function test_coordinates_without_a_number_create_a_new_camera(): void
     {
-        $this->sync($this->payload([$this->fbPost(['text' => 'Brand new one at 51.5012, -0.1234 near the station'])]))
+        $this->send($this->payload([$this->fbPost(['text' => 'Brand new one at 51.5012, -0.1234 near the station'])]))
             ->assertOk()
             ->assertJsonPath('updates.applied', 1);
 
@@ -232,31 +232,31 @@ class GroupSyncTest extends TestCase
         $comment = ['fb_id' => 'c1', 'author' => 'Sam', 'posted_at' => '2026-12-19T08:00:00Z', 'text' => '#1234 stickered again', 'photos' => []];
         $payload = $this->payload([$this->fbPost(['comments' => [$comment]])]);
 
-        $this->sync($payload);
-        $this->sync($payload);
-        $this->sync($payload);
+        $this->send($payload);
+        $this->send($payload);
+        $this->send($payload);
 
         $this->assertSame(1, GroupComment::count());
-        // The post and the comment each report once; the extra syncs add nothing.
+        // The post and the comment each report once; the extra runs add nothing.
         $this->assertSame(2, CameraSubmission::count());
     }
 
     public function test_validation_rejects_a_post_without_an_id(): void
     {
-        $this->sync($this->payload([['text' => 'no id here']]))->assertStatus(422);
+        $this->send($this->payload([['text' => 'no id here']]))->assertStatus(422);
     }
 
     public function test_the_preflight_answers_without_a_token(): void
     {
-        $this->options('/api/group-sync')
+        $this->options('/api/group')
             ->assertNoContent()
             ->assertHeader('Access-Control-Allow-Origin', '*');
     }
 
     public function test_the_group_user_is_created_once(): void
     {
-        $this->sync($this->payload([$this->fbPost()]));
-        $this->sync($this->payload([$this->fbPost(['fb_id' => '333'])]));
+        $this->send($this->payload([$this->fbPost()]));
+        $this->send($this->payload([$this->fbPost(['fb_id' => '333'])]));
 
         $user = User::where('email', config('group.user_email'))->sole();
         $this->assertSame(User::ROLE_ADMIN, $user->role);

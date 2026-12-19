@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * preflights. The token is the real door; this only lets the browser talk
  * to the site from any origin.
  */
-class GroupSyncCors
+class GroupCors
 {
     public function handle(Request $request, Closure $next): Response
     {

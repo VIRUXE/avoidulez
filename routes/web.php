@@ -2,11 +2,12 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraApiController;
-use App\Http\Controllers\GroupSyncController;
-use App\Http\Controllers\PlannerStatController;
+use App\Http\Controllers\GroupController;
 use App\Http\Controllers\LocalAuthController;
+use App\Http\Controllers\PlannerStatController;
 use App\Http\Controllers\RecheckController;
 use App\Http\Controllers\SubmissionController;
+use App\Http\Middleware\GroupCors;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'planner')->name('planner');
@@ -26,11 +27,11 @@ Route::post('/api/stats', PlannerStatController::class)->middleware('throttle:30
 
 // The Facebook group scanner. The preflight carries no token, so it answers
 // without going near the controller.
-Route::post('/api/group-sync', GroupSyncController::class)
-    ->middleware(['throttle:60,1', \App\Http\Middleware\GroupSyncCors::class])
-    ->name('api.group-sync');
-Route::options('/api/group-sync', fn () => response('', 204))
-    ->middleware(\App\Http\Middleware\GroupSyncCors::class);
+Route::post('/api/group', GroupController::class)
+    ->middleware(['throttle:60,1', GroupCors::class])
+    ->name('api.group');
+Route::options('/api/group', fn () => response('', 204))
+    ->middleware(GroupCors::class);
 
 Route::get('/sign-in', [AuthController::class, 'show'])->name('sign-in');
 Route::post('/sign-out', [AuthController::class, 'signOut'])->name('sign-out');

@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
  *
  * Group text is messy human writing, so every extraction is optional: a
  * mention can carry a ref, a status, a position, or any combination, and the
- * sync service decides what to do with each.
+ * reporter decides what to do with each.
  */
 class GroupUpdateParser
 {
@@ -43,10 +43,9 @@ class GroupUpdateParser
     ];
 
     /**
-     * @param string     $text   the post or comment body
-     * @param Carbon|null $seenOn the date of the post or comment, for dates
-     *                           the text leaves implicit ("yesterday")
-     *
+     * @param  string  $text  the post or comment body
+     * @param  Carbon|null  $seenOn  the date of the post or comment, for dates
+     *                               the text leaves implicit ("yesterday")
      * @return list<GroupMention>
      */
     public function parse(string $text, ?Carbon $seenOn = null): array
@@ -306,8 +305,8 @@ class GroupUpdateParser
      * so "51.5 painted and 51.6 missing" pairs each word with the number
      * written next to it, not with whichever number happens to start nearer.
      *
-     * @param list<array{pos: int, end: int}> $candidates
-     * @param array{pos: int, end: int}       $span
+     * @param  list<array{pos: int, end: int}>  $candidates
+     * @param  array{pos: int, end: int}  $span
      */
     private function nearestIndex(array $candidates, array $span): ?int
     {
