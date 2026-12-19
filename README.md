@@ -130,4 +130,6 @@ than a sat-nav's.
 - Page components: GOV.UK Frontend (MIT), used without the crown, the GOV.UK
   header and footer, or the GDS Transport font, which are reserved for
   government services.
-- This project's own code has no licence chosen yet.
+- This project's own code is released into the public domain under the
+  [Unlicense](UNLICENSE). That covers the code only, not the camera list in
+  `data/raw/`, the OpenStreetMap data or the libraries it uses.
