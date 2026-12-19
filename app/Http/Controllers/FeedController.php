@@ -2,29 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Groups\GroupReporter;
+use App\Services\Feeds\FeedReporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * The door the Facebook group scanner knocks on. The Chrome extension posts
- * what it saw in the group; this checks the token, validates the shape and
+ * The door the scanner knocks on. It posts
+ * what it found in the feeds; this checks the token, validates the shape and
  * answers with the summary the extension shows its owner.
  */
-class GroupController extends Controller
+class FeedController extends Controller
 {
-    public function __invoke(Request $request, GroupReporter $reporter): JsonResponse
+    public function __invoke(Request $request, FeedReporter $reporter): JsonResponse
     {
-        $configured = (string) config('group.token', '');
+        $configured = (string) config('feeds.token', '');
 
         if ($configured === '') {
             return response()->json([
-                'message' => 'The group endpoint is not configured on this site: GROUP_TOKEN is empty.',
+                'message' => 'The feeds endpoint is not configured on this site: FEED_TOKEN is empty.',
             ], 503);
         }
 
-        $presented = (string) $request->header('X-Group-Token', '');
+        $presented = (string) $request->header('X-Feed-Token', '');
         if ($presented === '') {
             $auth = (string) $request->header('Authorization', '');
             if (str_starts_with($auth, 'Bearer ')) {

@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Services\Groups;
+namespace App\Services\Feeds;
 
 use App\Enums\CameraStatus;
 use Illuminate\Support\Carbon;
 
-/** One camera a piece of group text talks about. */
-final class GroupMention
+/** One camera a piece of feed text talks about. */
+final class FeedMention
 {
     public function __construct(
         /** The #number from the imported list, when the text gives one. */

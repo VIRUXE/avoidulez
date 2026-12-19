@@ -1,22 +1,22 @@
 <?php
 
-namespace App\Services\Groups;
+namespace App\Services\Feeds;
 
 use App\Enums\CameraStatus;
 use Illuminate\Support\Carbon;
 
 /**
- * Reads the free text of a group post or comment and pulls out what it says
+ * Reads the free text of a feed post or comment and pulls out what it says
  * about cameras: which one (by the #number from the imported list), what
  * state it is in, where it is, and when it was last seen.
  *
- * Group text is messy human writing, so every extraction is optional: a
+ * Feed text is messy human writing, so every extraction is optional: a
  * mention can carry a ref, a status, a position, or any combination, and the
  * reporter decides what to do with each.
  */
-class GroupUpdateParser
+class FeedUpdateParser
 {
-    /** Words the group uses that the KML status map does not carry. */
+    /** Words the feeds use that the KML status map does not carry. */
     private const EXTRA_STATUS_WORDS = [
         'gone' => 'removed',
         'vanished' => 'removed',
@@ -46,7 +46,7 @@ class GroupUpdateParser
      * @param  string  $text  the post or comment body
      * @param  Carbon|null  $seenOn  the date of the post or comment, for dates
      *                               the text leaves implicit ("yesterday")
-     * @return list<GroupMention>
+     * @return list<FeedMention>
      */
     public function parse(string $text, ?Carbon $seenOn = null): array
     {
@@ -121,7 +121,7 @@ class GroupUpdateParser
 
         $out = [];
         foreach ($mentions as $mention) {
-            $out[] = new GroupMention(
+            $out[] = new FeedMention(
                 ref: $mention['ref'],
                 lat: $mention['lat'],
                 lng: $mention['lng'],

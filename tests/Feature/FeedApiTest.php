@@ -5,13 +5,13 @@ namespace Tests\Feature;
 use App\Models\Camera;
 use App\Models\CameraChange;
 use App\Models\CameraSubmission;
-use App\Models\GroupComment;
-use App\Models\GroupPost;
+use App\Models\FeedComment;
+use App\Models\FeedPost;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class GroupApiTest extends TestCase
+class FeedApiTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -21,7 +21,7 @@ class GroupApiTest extends TestCase
     {
         parent::setUp();
 
-        config(['group.token' => self::TOKEN]);
+        config(['feeds.token' => self::TOKEN]);
     }
 
     private function fbPost(array $overrides = []): array
@@ -44,14 +44,14 @@ class GroupApiTest extends TestCase
 
     private function send(array $payload, string $token = self::TOKEN)
     {
-        return $this->postJson('/api/group', $payload, ['X-Group-Token' => $token]);
+        return $this->postJson('/api/feeds', $payload, ['X-Feed-Token' => $token]);
     }
 
     public function test_an_unconfigured_endpoint_refuses_everything(): void
     {
-        config(['group.token' => '']);
+        config(['feeds.token' => '']);
 
-        $this->postJson('/api/group', $this->payload([$this->fbPost()]))->assertStatus(503);
+        $this->postJson('/api/feeds', $this->payload([$this->fbPost()]))->assertStatus(503);
     }
 
     public function test_a_wrong_token_is_refused(): void
@@ -61,7 +61,7 @@ class GroupApiTest extends TestCase
 
     public function test_the_token_can_come_from_the_authorization_header(): void
     {
-        $this->postJson('/api/group', $this->payload([]), ['Authorization' => 'Bearer '.self::TOKEN])->assertOk();
+        $this->postJson('/api/feeds', $this->payload([]), ['Authorization' => 'Bearer '.self::TOKEN])->assertOk();
     }
 
     public function test_an_empty_post_list_is_a_valid_connection_test(): void
@@ -100,7 +100,7 @@ class GroupApiTest extends TestCase
         $this->assertSame('live', $change->before['status']);
         $this->assertSame('obscured', $change->after['status']);
 
-        $this->assertSame(1, GroupPost::count());
+        $this->assertSame(1, FeedPost::count());
         $this->assertSame('Facebook group', $submission->user->name);
         $this->assertTrue($submission->user->isAdmin());
     }
@@ -236,7 +236,7 @@ class GroupApiTest extends TestCase
         $this->send($payload);
         $this->send($payload);
 
-        $this->assertSame(1, GroupComment::count());
+        $this->assertSame(1, FeedComment::count());
         // The post and the comment each report once; the extra runs add nothing.
         $this->assertSame(2, CameraSubmission::count());
     }
@@ -248,17 +248,17 @@ class GroupApiTest extends TestCase
 
     public function test_the_preflight_answers_without_a_token(): void
     {
-        $this->options('/api/group')
+        $this->options('/api/feeds')
             ->assertNoContent()
             ->assertHeader('Access-Control-Allow-Origin', '*');
     }
 
-    public function test_the_group_user_is_created_once(): void
+    public function test_the_feed_user_is_created_once(): void
     {
         $this->send($this->payload([$this->fbPost()]));
         $this->send($this->payload([$this->fbPost(['fb_id' => '333'])]));
 
-        $user = User::where('email', config('group.user_email'))->sole();
+        $user = User::where('email', config('feeds.user_email'))->sole();
         $this->assertSame(User::ROLE_ADMIN, $user->role);
         $this->assertSame(2, $user->submissions()->count());
     }

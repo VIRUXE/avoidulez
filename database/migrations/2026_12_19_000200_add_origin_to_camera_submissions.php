@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('camera_submissions', function (Blueprint $table) {
-            // Where the report came from, when it came from the Facebook group:
+            // Where the report came from, when it came from a feed:
             // the post and comment ids and the permalink to open.
             $table->json('origin')->nullable()->after('note');
         });

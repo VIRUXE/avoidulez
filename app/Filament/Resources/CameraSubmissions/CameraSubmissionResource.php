@@ -66,8 +66,8 @@ class CameraSubmissionResource extends Resource
                     ->listWithLineBreaks(),
                 TextColumn::make('observed_at')->label('Image date')->date('F Y')->placeholder('Seen that day'),
                 TextColumn::make('note')->wrap()->limit(160)->placeholder('—'),
-                TextColumn::make('origin')->label('Group post')
-                    ->state(fn (CameraSubmission $record) => ($record->origin ?? null) ? 'From the group' : null)
+                TextColumn::make('origin')->label('Feed post')
+                    ->state(fn (CameraSubmission $record) => ($record->origin ?? null) ? 'From the feed' : null)
                     ->url(fn (CameraSubmission $record) => ($record->origin['permalink'] ?? null))
                     ->openUrlInNewTab()
                     ->placeholder('—'),

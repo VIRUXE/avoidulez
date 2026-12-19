@@ -2,12 +2,12 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraApiController;
-use App\Http\Controllers\GroupController;
+use App\Http\Controllers\FeedController;
 use App\Http\Controllers\LocalAuthController;
 use App\Http\Controllers\PlannerStatController;
 use App\Http\Controllers\RecheckController;
 use App\Http\Controllers\SubmissionController;
-use App\Http\Middleware\GroupCors;
+use App\Http\Middleware\FeedCors;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'planner')->name('planner');
@@ -25,13 +25,13 @@ Route::get('/sitemap.xml', fn () => response(
 Route::get('/api/cameras', CameraApiController::class)->name('api.cameras');
 Route::post('/api/stats', PlannerStatController::class)->middleware('throttle:30,1')->name('api.stats');
 
-// The Facebook group scanner. The preflight carries no token, so it answers
+// The scanner's endpoint. The preflight carries no token, so it answers
 // without going near the controller.
-Route::post('/api/group', GroupController::class)
-    ->middleware(['throttle:60,1', GroupCors::class])
-    ->name('api.group');
-Route::options('/api/group', fn () => response('', 204))
-    ->middleware(GroupCors::class);
+Route::post('/api/feeds', FeedController::class)
+    ->middleware(['throttle:60,1', FeedCors::class])
+    ->name('api.feeds');
+Route::options('/api/feeds', fn () => response('', 204))
+    ->middleware(FeedCors::class);
 
 Route::get('/sign-in', [AuthController::class, 'show'])->name('sign-in');
 Route::post('/sign-out', [AuthController::class, 'signOut'])->name('sign-out');

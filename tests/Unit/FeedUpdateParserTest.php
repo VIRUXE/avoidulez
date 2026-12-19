@@ -2,15 +2,15 @@
 
 namespace Tests\Unit;
 
-use App\Services\Groups\GroupUpdateParser;
+use App\Services\Feeds\FeedUpdateParser;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
-class GroupUpdateParserTest extends TestCase
+class FeedUpdateParserTest extends TestCase
 {
-    private function parser(): GroupUpdateParser
+    private function parser(): FeedUpdateParser
     {
-        return app(GroupUpdateParser::class);
+        return app(FeedUpdateParser::class);
     }
 
     public function test_a_painted_camera(): void

@@ -5,8 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** A post the Chrome extension read in the Facebook camera group. */
-class GroupPost extends Model
+/** A post the scanner read in a camera feed. */
+class FeedPost extends Model
 {
     protected $guarded = [];
 
@@ -22,6 +22,6 @@ class GroupPost extends Model
 
     public function comments(): HasMany
     {
-        return $this->hasMany(GroupComment::class);
+        return $this->hasMany(FeedComment::class);
     }
 }

@@ -1,19 +1,19 @@
 <?php
 
-namespace App\Services\Groups;
+namespace App\Services\Feeds;
 
 use App\Enums\CameraStatus;
 use App\Models\Camera;
 use App\Models\CameraSubmission;
-use App\Models\GroupComment;
-use App\Models\GroupPost;
+use App\Models\FeedComment;
+use App\Models\FeedPost;
 use App\Models\User;
 use App\Services\Submissions\SubmissionReviewer;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Takes what the Chrome extension saw in the Facebook group and turns it
+ * Takes what the scanner saw in the feeds and turns it
  * into camera updates.
  *
  * Every post and comment is kept by its Facebook id, so a rescan of the same
@@ -21,12 +21,12 @@ use Illuminate\Support\Facades\DB;
  * parser finds becomes a report: applied straight away when it is unambiguous
  * (a camera we know, or coordinates), queued for review when it is not.
  */
-class GroupReporter
+class FeedReporter
 {
     private const SUMMARY_ITEMS_MAX = 60;
 
     public function __construct(
-        private GroupUpdateParser $parser,
+        private FeedUpdateParser $parser,
         private SubmissionReviewer $reviewer,
     ) {}
 
@@ -37,8 +37,8 @@ class GroupReporter
      */
     public function report(array $payload, ?string $mode = null): array
     {
-        $mode = $mode ?? config('group.mode', 'auto');
-        $user = $this->groupUser();
+        $mode = $mode ?? config('feeds.mode', 'auto');
+        $user = $this->feedUser();
 
         $summary = [
             'posts' => ['new' => 0, 'seen' => 0],
@@ -67,7 +67,7 @@ class GroupReporter
      */
     private function reportPost(array $data, User $user, string $mode, array &$summary, array &$lastReport): void
     {
-        $post = GroupPost::query()->firstOrNew(['fb_post_id' => $data['fb_id']]);
+        $post = FeedPost::query()->firstOrNew(['fb_post_id' => $data['fb_id']]);
         $isNew = ! $post->exists;
         $bodyChanged = $post->exists && $post->body_hash !== hash('sha256', $data['text']);
 
@@ -105,12 +105,12 @@ class GroupReporter
         $inheritedRef = $postRefs->count() === 1 ? $postRefs->first() : null;
 
         foreach ($data['comments'] ?? [] as $commentData) {
-            $comment = GroupComment::query()->firstOrNew(['fb_comment_id' => $commentData['fb_id']]);
+            $comment = FeedComment::query()->firstOrNew(['fb_comment_id' => $commentData['fb_id']]);
             $commentNew = ! $comment->exists;
             $commentChanged = $comment->exists && $comment->body_hash !== hash('sha256', $commentData['text']);
 
             $comment->fill([
-                'group_post_id' => $post->id,
+                'feed_post_id' => $post->id,
                 'author' => $commentData['author'] ?? $comment->author,
                 'posted_at' => $this->date($commentData['posted_at'] ?? null) ?? $comment->posted_at,
                 'body' => $commentData['text'],
@@ -134,7 +134,7 @@ class GroupReporter
                 $this->recordMention($mention, $unit, $user, $mode, $summary, $lastReport, $inherited);
             }
             if ($unit['kind'] === 'comment') {
-                GroupComment::query()->where('fb_comment_id', $unit['fb_id'])->update(['parsed_at' => now()]);
+                FeedComment::query()->where('fb_comment_id', $unit['fb_id'])->update(['parsed_at' => now()]);
             }
         }
     }
@@ -143,7 +143,7 @@ class GroupReporter
      * Turn one mention into a report: applied when it can be, queued when it
      * needs a person, or skipped when it says nothing new.
      */
-    private function recordMention(GroupMention $mention, array $unit, User $user, string $mode, array &$summary, array &$lastReport, ?int $inheritedRef = null): void
+    private function recordMention(FeedMention $mention, array $unit, User $user, string $mode, array &$summary, array &$lastReport, ?int $inheritedRef = null): void
     {
         // A comment that names no camera of its own may speak for the
         // camera its post is about.
@@ -253,11 +253,11 @@ class GroupReporter
     }
 
     /** The account the extension's reports arrive under. */
-    private function groupUser(): User
+    private function feedUser(): User
     {
         $user = User::query()->firstOrCreate(
-            ['email' => config('group.user_email')],
-            ['name' => config('group.user_name')],
+            ['email' => config('feeds.user_email')],
+            ['name' => config('feeds.user_name')],
         );
 
         if ($user->role !== User::ROLE_ADMIN) {

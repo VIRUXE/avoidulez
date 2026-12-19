@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class GroupComment extends Model
+class FeedComment extends Model
 {
     protected $guarded = [];
 
@@ -19,6 +19,6 @@ class GroupComment extends Model
 
     public function post(): BelongsTo
     {
-        return $this->belongsTo(GroupPost::class, 'group_post_id');
+        return $this->belongsTo(FeedPost::class, 'feed_post_id');
     }
 }
