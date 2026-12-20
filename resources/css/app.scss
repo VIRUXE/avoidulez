@@ -179,6 +179,18 @@ $app-disabled: #6f777b;
     &--disabled { background: $app-disabled; }
 }
 
+// A short line sample in the legend: solid for the boundary, dashed for the unplanned way in.
+.app-swatch {
+    display: inline-block;
+    width: 18px;
+    height: 0;
+    margin-right: 4px;
+    vertical-align: middle;
+
+    &--zone { border-top: 2px solid #0b0c0c; }
+    &--approach { border-top: 3px dashed #505a5f; }
+}
+
 .app-progress {
     height: 10px;
     background: #b1b4b6;
@@ -235,4 +247,6 @@ $app-disabled: #6f777b;
 
     &--from { background: #00703c; }
     &--to { background: #0b0c0c; }
+    // Where the route joins or leaves Greater London.
+    &--entry { background: #505a5f; border-radius: 4px; }
 }

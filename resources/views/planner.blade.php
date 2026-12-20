@@ -30,10 +30,22 @@ $graph = [
      data-cameras-url="{{ route('api.cameras') }}"
      data-stats-url="{{ route('api.stats') }}"
      data-about-url="{{ route('about') }}"
+     data-report-url="{{ route('submissions.create') }}"
      data-graph-manifest-url="{{ asset('graph/manifest.json') }}"
      data-update-url-template="{{ url('/cameras/__ID__/update') }}">
     <div class="app-planner__panel">
         <h1 class="govuk-heading-l">Plan a route that avoids ULEZ cameras</h1>
+
+        <ol class="govuk-list govuk-list--number">
+            <li>Enter where you are starting and where you are going. If either is outside Greater London, we pick the best road in.</li>
+            <li>We plan a route past none of the cameras on our list, or the fewest if there is no other way.</li>
+            <li>Follow the route on the map and the directions below it. Check it as you go, because cameras nobody has reported are not avoided.</li>
+        </ol>
+
+        <div class="govuk-inset-text">
+            Best for local trips. Camera locations come from community maps, some dating from 2023–24, and from reports on this site, so a camera nobody has reported is not avoided.
+            <a class="govuk-link" href="{{ route('submissions.create') }}">Report a camera</a>
+        </div>
 
         <noscript>
             <div class="govuk-warning-text">
@@ -48,7 +60,7 @@ $graph = [
             @foreach (['from' => 'From', 'to' => 'To'] as $field => $label)
                 <div class="govuk-form-group app-place" data-place="{{ $field }}">
                     <label class="govuk-label govuk-label--s" for="{{ $field }}">{{ $label }}</label>
-                    <div class="govuk-hint" id="{{ $field }}-hint">Postcode, street or place in London. Or select this box, then click the map.</div>
+                    <div class="govuk-hint" id="{{ $field }}-hint">Postcode, street or place. Outside London is fine. Or select this box, then click the map.</div>
                     <p class="govuk-error-message" id="{{ $field }}-error" hidden></p>
                     <input class="govuk-input" id="{{ $field }}" name="{{ $field }}" type="text" spellcheck="false"
                            aria-describedby="{{ $field }}-hint" role="combobox" aria-expanded="false" aria-autocomplete="list"
@@ -83,6 +95,8 @@ $graph = [
         <ul class="app-legend govuk-body-s">
             <li><span class="app-dot app-dot--avoid"></span> Camera the route avoids</li>
             <li><span class="app-dot app-dot--disabled"></span> Camera reported disabled</li>
+            <li><span class="app-swatch app-swatch--zone"></span> Greater London boundary. Routes are planned inside it</li>
+            <li><span class="app-swatch app-swatch--approach"></span> Your way to or from the entry point (E), not planned</li>
         </ul>
     </div>
 </div>

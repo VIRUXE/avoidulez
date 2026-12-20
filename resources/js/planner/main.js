@@ -19,12 +19,16 @@ const formatDate = (iso) => (iso
     ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     : 'date not known');
 
+// Places this far beyond the road map are still accepted: the route joins London at the nearest way in.
+const REACH_DEG = [0.45, 0.28];
+
 const state = {
     bbox: [-0.52, 51.28, 0.34, 51.7],
     points: { from: null, to: null },   // {lng, lat} once a place is chosen
     lastFocused: 'from',
     ready: false,
     requestId: 0,
+    asked: {},          // the places the current route was planned for
 };
 
 // ---------------------------------------------------------------- the map
@@ -84,7 +88,8 @@ worker.onmessage = ({ data }) => {
         statusBox.innerHTML = '';
         setPlanEnabled(true);
         map.setCameras(data.cameras);
-        dataDate.textContent = `Camera data updated ${formatDate(data.updatedAt)}. ${data.cameras.length.toLocaleString('en-GB')} cameras.`;
+        if (data.boundary) map.setBoundary(data.boundary);
+        dataDate.innerHTML = `${data.cameras.length.toLocaleString('en-GB')} cameras on our list, last updated ${escapeHtml(formatDate(data.updatedAt))}. Seen one that is missing or has gone? <a class="govuk-link" href="${escapeHtml(root.dataset.reportUrl)}">Report it</a>.`;
     } else if (data.type === 'error') {
         statusBox.innerHTML = renderError(data.error);
     } else if (data.type === 'result' && data.id === state.requestId) {
@@ -121,6 +126,9 @@ for (const which of ['from', 'to']) {
     wireField(which);
 }
 
+/** The road map's box, widened to take in places just outside London. */
+const reach = () => [state.bbox[0] - REACH_DEG[0], state.bbox[1] - REACH_DEG[1], state.bbox[2] + REACH_DEG[0], state.bbox[3] + REACH_DEG[1]];
+
 function setFieldError(which, code) {
     const field = fields[which];
     field.error.hidden = !code;
@@ -132,7 +140,7 @@ function setFieldError(which, code) {
 function setPoint(which, point, label) {
     const field = fields[which];
     hideSuggestions(which);
-    if (!inBbox(point.lng, point.lat, state.bbox)) {
+    if (!inBbox(point.lng, point.lat, reach())) {
         state.points[which] = null;
         map.setMarker(which, null);
         setFieldError(which, 'outside_area');
@@ -185,7 +193,7 @@ function wireField(which) {
         field.timer = setTimeout(async () => {
             const id = ++field.searchId;
             try {
-                const results = await search(text, state.bbox);
+                const results = await search(text, reach());
                 if (id === field.searchId) showSuggestions(which, results);
             } catch {
                 // Place search is down: say so, and leave map-clicking available.
@@ -247,7 +255,7 @@ async function resolve(which) {
     clearTimeout(field.timer);
     field.searchId++;
     try {
-        const results = await search(text, state.bbox);
+        const results = await search(text, reach());
         if (results.length === 0) {
             setFieldError(which, 'not_found');
 
@@ -277,6 +285,7 @@ form.addEventListener('submit', async (event) => {
 
     resultBox.innerHTML = '<p class="govuk-body">Working out the route…</p>';
     state.requestId++;
+    state.asked = { from: state.points.from, to: state.points.to };
     worker.postMessage({
         type: 'route', id: state.requestId,
         from: state.points.from, to: state.points.to, avoidDisabled: !allowDisabled.checked,
@@ -291,8 +300,8 @@ function showResult(result) {
 
         return;
     }
-    resultBox.innerHTML = renderResult(result, { formatDate, aboutUrl: root.dataset.aboutUrl });
-    map.setRoute(result);
+    resultBox.innerHTML = renderResult(result, { formatDate, aboutUrl: root.dataset.aboutUrl, places: state.asked });
+    map.setRoute(result, state.asked);
     resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 

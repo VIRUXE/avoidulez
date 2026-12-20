@@ -10,6 +10,8 @@ export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const AVOID_COLOUR = '#d4351c';
 const DISABLED_COLOUR = '#6f777b';
 const ROUTE_COLOUR = '#1d70b8';
+const ZONE_COLOUR = '#0b0c0c';
+const APPROACH_COLOUR = '#505a5f';
 const DISABLED_STATUSES = ['obscured', 'destroyed'];
 
 setWorkerUrl(mapWorkerUrl);
@@ -39,7 +41,10 @@ export function createMap(container, { bbox = null, onMapClick = () => {}, onCam
         map.addSource('route', { type: 'geojson', data: emptyCollection() });
         map.addSource('cameras', { type: 'geojson', data: emptyCollection() });
         map.addSource('passed', { type: 'geojson', data: emptyCollection() });
+        map.addSource('approach', { type: 'geojson', data: emptyCollection() });
 
+        // The way to a place outside London is shown, but is not planned.
+        map.addLayer({ id: 'approach', type: 'line', source: 'approach', layout: { 'line-join': 'round' }, paint: { 'line-color': APPROACH_COLOUR, 'line-width': 3, 'line-dasharray': [1.5, 1.5] } });
         map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } });
         map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE_COLOUR, 'line-width': 5 } });
         map.addLayer({
@@ -84,15 +89,46 @@ export function createMap(container, { bbox = null, onMapClick = () => {}, onCam
             map.getSource('cameras').setData({ type: 'FeatureCollection', features: cameras.map(cameraFeature) });
         },
 
-        /** Draw a route result, or clear the route with null. */
-        async setRoute(result) {
+        /** Outline Greater London and shade what lies outside it. */
+        async setBoundary(ring) {
             await ready;
+            if (map.getSource('zone')) return;
+            const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+            map.addSource('zone', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [world, [...ring, ring[0]].reverse()] }, properties: {} } });
+            map.addSource('zone-edge', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [...ring, ring[0]] }, properties: {} } });
+            map.addLayer({ id: 'zone-outside', type: 'fill', source: 'zone', paint: { 'fill-color': '#505a5f', 'fill-opacity': 0.18 } }, 'approach');
+            map.addLayer({ id: 'zone-edge', type: 'line', source: 'zone-edge', paint: { 'line-color': ZONE_COLOUR, 'line-width': 2 } }, 'approach');
+        },
+
+        /**
+         * Draw a route result, or clear the route with null.
+         * @param points the places that were asked for, {from, to}, to draw the way to an entry point
+         */
+        async setRoute(result, points = {}) {
+            await ready;
+            for (const which of ['entry', 'exit']) {
+                markers[which]?.remove();
+                delete markers[which];
+            }
             if (!result) {
                 map.getSource('route').setData(emptyCollection());
                 map.getSource('passed').setData(emptyCollection());
+                map.getSource('approach').setData(emptyCollection());
 
                 return;
             }
+
+            const approach = [];
+            for (const [which, place, asked] of [['entry', result.entry, points.from], ['exit', result.exit, points.to]]) {
+                if (!place) continue;
+                const element = document.createElement('div');
+                element.className = 'app-marker app-marker--entry';
+                element.textContent = 'E';
+                element.title = place.name ? `Joins or leaves Greater London at ${place.name}` : 'Joins or leaves Greater London here';
+                markers[which] = new Marker({ element }).setLngLat([place.lng, place.lat]).addTo(map);
+                if (asked) approach.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [[asked.lng, asked.lat], [place.lng, place.lat]] }, properties: {} });
+            }
+            map.getSource('approach').setData({ type: 'FeatureCollection', features: approach });
             map.getSource('route').setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: result.geometry }, properties: {} });
             map.getSource('passed').setData({
                 type: 'FeatureCollection',
@@ -101,6 +137,7 @@ export function createMap(container, { bbox = null, onMapClick = () => {}, onCam
 
             const bounds = new LngLatBounds();
             for (const point of result.geometry) bounds.extend(point);
+            for (const feature of approach) for (const point of feature.geometry.coordinates) bounds.extend(point);
             map.fitBounds(bounds, { padding: 50, maxZoom: 16 });
         },
 

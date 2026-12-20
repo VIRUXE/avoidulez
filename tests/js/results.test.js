@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { renderResult, renderError, formatMiles, formatMinutes } from '../../resources/js/planner/results.js';
+import { renderResult, renderError, formatMiles, formatMinutes, GOOGLE_MAPS_LINK } from '../../resources/js/planner/results.js';
 
 const formatDate = (iso) => (iso ? `on ${iso.slice(0, 10)}` : 'date not known');
 
@@ -93,9 +93,8 @@ test('directions list each street with its distance', () => {
     assert.match(out, /Whitehall/);
     assert.match(out, /0\.3 miles/);
     assert.match(out, /Unnamed road/);
-    assert.match(out, /Open in Google Maps/);
-    assert.match(out, /Google may change the route between points/);
-    assert.match(out, /https:\/\/www\.google\.com\/maps\/dir\//);
+    assert.equal(GOOGLE_MAPS_LINK, false);
+    assert.doesNotMatch(out, /Google Maps/);
 });
 
 test('text from the data is escaped', () => {
@@ -115,7 +114,7 @@ test('no result ever promises anything', () => {
 });
 
 test('every error has its own message in an error summary', () => {
-    const codes = ['from_too_far', 'to_too_far', 'no_route', 'outside_area', 'not_found', 'search_failed', 'graph_failed', 'cameras_failed', 'need_both'];
+    const codes = ['from_too_far', 'to_too_far', 'too_far_outside', 'no_route', 'outside_area', 'not_found', 'search_failed', 'graph_failed', 'cameras_failed', 'need_both'];
     const seen = new Set();
     for (const code of codes) {
         const out = renderError(code);
@@ -150,4 +149,27 @@ test('an unavoidable camera is not described as proof that no clean route exists
 
     assert.doesNotMatch(out, /There is no way/);
     assert.match(out, /We could not find a reasonable route that avoids every camera/);
+});
+
+test('a route that joins London at an entry point says where to join it', () => {
+    const out = renderResult(result({ entry: { lng: -0.08, lat: 51.31, name: 'Godstone Road' } }), { formatDate });
+
+    assert.match(out, /starting outside Greater London/);
+    assert.match(out, /<strong>Godstone Road<\/strong>/);
+    assert.match(out, /marked E on the map/);
+});
+
+test('a route that leaves London at an unnamed road still says so', () => {
+    const out = renderResult(result({ exit: { lng: -0.5, lat: 51.4, name: '' } }), { formatDate });
+
+    assert.match(out, /going outside Greater London/);
+    assert.match(out, /an unnamed road/);
+});
+
+test('a route inside London has no outside notes', () => {
+    assert.doesNotMatch(renderResult(result(), { formatDate }), /outside Greater London/);
+});
+
+test('there is no Google Maps link while it is switched off', () => {
+    assert.doesNotMatch(renderResult(result(), { formatDate }), /google\.com|Google/);
 });

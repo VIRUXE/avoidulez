@@ -60,3 +60,52 @@ test('a Street View link opens Google Maps in Street View at the point', () => {
     assert.equal(url.searchParams.get('map_action'), 'pano');
     assert.equal(url.searchParams.get('viewpoint'), '51.501234,-0.125');
 });
+
+const waypointsOf = (route, places) => new URL(googleMapsUrl(route, places)).searchParams.get('waypoints').split('|').map((w) => w.split(',').map(Number));
+
+test('waypoints go beside cameras the route only just misses', () => {
+    const route = longRoute(101);
+    // A camera 60 m north of the point at index 30, another near index 70.
+    route.camerasNear = [
+        { id: 1, lng: route.geometry[30][0], lat: 51.5 + 0.0005 },
+        { id: 2, lng: route.geometry[70][0], lat: 51.5 + 0.0005 },
+    ];
+    const waypoints = waypointsOf(route);
+
+    assert.equal(waypoints.length, 9);
+    for (const camera of route.camerasNear) {
+        assert.ok(waypoints.some(([lat, lng]) => haversineM(lng, lat, camera.lng, 51.5) < 5), `a waypoint beside camera ${camera.id}`);
+    }
+});
+
+test('more near cameras than waypoints are spread along the route', () => {
+    const route = longRoute(101);
+    route.camerasNear = Array.from({ length: 30 }, (_, i) => ({ id: i, lng: route.geometry[3 + i * 3][0], lat: 51.5005 }));
+    const waypoints = waypointsOf(route);
+
+    assert.equal(waypoints.length, 9);
+    const lngs = waypoints.map(([, lng]) => lng);
+    assert.ok(lngs[8] - lngs[0] > 0.05, 'not all bunched at one end');
+});
+
+test('a route that joins London at an entry point starts at the real place and passes through the entry', () => {
+    const route = { ...longRoute(11), entry: { name: 'Godstone Road' } };
+    const from = { lng: -0.25, lat: 51.45 };
+    const url = new URL(googleMapsUrl(route, { from, to: { lng: 0, lat: 51.5 } }));
+    const waypoints = url.searchParams.get('waypoints').split('|');
+
+    assert.equal(url.searchParams.get('origin'), '51.45000,-0.25000');
+    assert.equal(waypoints[0], '51.50000,-0.20000', 'the entry point is the first waypoint');
+    assert.equal(url.searchParams.get('destination'), '51.50000,-0.19000', 'no exit, so the route end');
+    assert.equal(waypoints.length, 9);
+});
+
+test('a route that leaves London ends at the real place, via the exit', () => {
+    const route = { ...longRoute(11), exit: { name: 'Kitts End Road' } };
+    const to = { lng: 0.3, lat: 51.6 };
+    const url = new URL(googleMapsUrl(route, { from: { lng: 0, lat: 51 }, to }));
+    const waypoints = url.searchParams.get('waypoints').split('|');
+
+    assert.equal(url.searchParams.get('destination'), '51.60000,0.30000');
+    assert.equal(waypoints.at(-1), '51.50000,-0.19000');
+});

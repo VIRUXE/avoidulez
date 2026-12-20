@@ -4,6 +4,10 @@
 import { googleMapsUrl } from './gmaps.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Off for now: a link can carry only 9 waypoints, too few to hold Google to our route.
+// The link builder and its tests are kept so this can be switched back on.
+export const GOOGLE_MAPS_LINK = false;
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 export function formatMiles(metres) {
@@ -32,11 +36,29 @@ function comparison(result) {
     return `<p class="govuk-body">${extraMinutes} min longer than the direct route, which passes ${cameras}.</p>`;
 }
 
+function roadName(place) {
+    return place.name ? `<strong>${escapeHtml(place.name)}</strong>` : 'an unnamed road';
+}
+
+/** Where a route from or to a place outside Greater London joins or leaves it. */
+function outsideNotes(result) {
+    const notes = [];
+    if (result.entry) {
+        notes.push(`You are starting outside Greater London. Make your own way to ${roadName(result.entry)} and join the route where it is marked E on the map. The route starts there.`);
+    }
+    if (result.exit) {
+        notes.push(`You are going outside Greater London. The route ends where ${roadName(result.exit)} leaves it, marked E on the map. The rest of the way is yours to plan.`);
+    }
+
+    return notes.map((text) => `<div class="govuk-inset-text">${text}</div>`).join('');
+}
+
 /**
  * @param result a successful route from the router
  * @param formatDate turns an ISO date (or null) into words
+ * @param places the places that were asked for, {from, to}, for the Google Maps link
  */
-export function renderResult(result, { formatDate, aboutUrl = null }) {
+export function renderResult(result, { formatDate, aboutUrl = null, places = {} }) {
     const passed = result.camerasPassed;
     const disabled = result.disabledPassed;
     const parts = [];
@@ -50,6 +72,8 @@ export function renderResult(result, { formatDate, aboutUrl = null }) {
             <p class="govuk-body">${formatMiles(result.distanceM)} · about ${formatMinutes(result.durationS)}</p>
             ${comparison(result)}
         </div>`);
+
+    parts.push(outsideNotes(result));
 
     if (passed.length) {
         parts.push(`
@@ -80,11 +104,21 @@ export function renderResult(result, { formatDate, aboutUrl = null }) {
     const more = aboutUrl ? ` <a class="govuk-link" href="${escapeHtml(aboutUrl)}">More about this</a>` : '';
     parts.push(`<p class="govuk-body-s">The ULEZ charge is still owed for a vehicle that does not meet the standard, whether or not a camera sees it.${more}</p>`);
 
-    parts.push(`
+    if (GOOGLE_MAPS_LINK) {
+        parts.push(`
         <p class="govuk-body">
-            <a class="govuk-link" href="${escapeHtml(googleMapsUrl(result))}" target="_blank" rel="noopener">Open in Google Maps (opens in new tab)</a>
-            <br><span class="app-muted">Google may change the route between points. Check it against this one.</span>
+            <a class="govuk-link" href="${escapeHtml(googleMapsUrl(result, places))}" target="_blank" rel="noopener">Open in Google Maps (opens in new tab)</a>
         </p>
+        <div class="govuk-warning-text">
+            <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
+            <strong class="govuk-warning-text__text">
+                <span class="govuk-visually-hidden">Warning</span>
+                Google may change the route between points, and can send you past a camera. Check its route against the map here before you set off.
+            </strong>
+        </div>`);
+    }
+
+    parts.push(`
         <details class="govuk-details">
             <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Directions</span></summary>
             <div class="govuk-details__text app-steps">
@@ -100,7 +134,8 @@ export function renderResult(result, { formatDate, aboutUrl = null }) {
 const ERRORS = {
     need_both: 'Enter where you are starting from and where you are going.',
     not_found: 'We could not find that place. Check the spelling, try a postcode, or click the map.',
-    outside_area: 'That place is outside the covered area. Avoid ULEZ only covers Greater London.',
+    outside_area: 'That place is too far from London. Choose somewhere within about 20 miles of Greater London.',
+    too_far_outside: 'That place is too far outside Greater London for us to find a road in. Choose somewhere closer, or click the map.',
     from_too_far: 'Your start point is not near a road we can route on. Move it closer to a road.',
     to_too_far: 'Your destination is not near a road we can route on. Move it closer to a road.',
     no_route: 'No route found between these two places by car.',
