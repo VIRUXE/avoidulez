@@ -14,14 +14,14 @@ nginx and MariaDB.
 
 - PHP 8.4 with `intl`, `pdo_mysql`, `mbstring`, `xml`, `zip`
 - Composer 2
-- Node 24 and npm
+- Node 24 and pnpm
 - MariaDB 10.6 or later
 
 ## Set up locally
 
 ```bash
 composer install
-npm install
+pnpm install
 cp .env.example .env
 php artisan key:generate
 ```
@@ -32,7 +32,7 @@ connection details in `.env` (`DB_*`). Then:
 ```bash
 php artisan migrate
 php artisan cameras:import data/raw/london-ulez.kml data/raw/bromley-croydon.kml data/raw/havering-barking.kml
-npm run build
+pnpm run build
 php artisan serve
 ```
 
@@ -45,10 +45,20 @@ London extract (about 115 MB) and build it:
 
 ```bash
 curl -L -o data/osm/greater-london-latest.osm.pbf https://download.geofabrik.de/europe/united-kingdom/england/greater-london-latest.osm.pbf
-node --max-old-space-size=6000 tools/graph/build.js data/osm/greater-london-latest.osm.pbf public/graph
+curl -L -o data/osm/greater-london.poly https://download.geofabrik.de/europe/united-kingdom/england/greater-london.poly
+node --max-old-space-size=6000 tools/graph/build.js data/osm/greater-london-latest.osm.pbf public/graph data/osm/greater-london.poly
 ```
 
-This takes about 30 seconds and writes `public/graph/london-<hash>.bin`
+The `.poly` file is the outline Geofabrik clips London with. It gives the
+planner the Greater London boundary and the roads that cross it, which is how a
+start or finish outside London is joined to the road map. To add that to a graph
+you have already built, without rebuilding it:
+
+```bash
+node tools/graph/build-zone.js data/osm/greater-london.poly public/graph
+```
+
+The build takes about 30 seconds and writes `public/graph/london-<hash>.bin`
 (19 MB, 9.3 MB gzipped) and `public/graph/manifest.json`. Rebuild it whenever
 you want newer roads; camera changes do not need a rebuild.
 
@@ -115,7 +125,7 @@ The road graph is built on a development machine and copied to
 
 ```bash
 php artisan test   # PHP, uses the avoidulez_test database
-npm test           # JavaScript: graph builder, route-finder, planner text
+pnpm test          # JavaScript: graph builder, route-finder, planner text
 ```
 
 ## Hosting under a sub-path
