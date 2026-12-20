@@ -313,3 +313,108 @@ test('motorway speeds do not make the search miss the fastest route', () => {
 
     assert.ok(t.visits(r, 'M1'), `took ${Math.round(r.durationS)} s`);
 });
+
+/*
+ * A town with a boundary round it. Metres east and north of the origin.
+ *
+ *   boundary: x from -1000 to 1050, y from -1000 to 1000
+ *
+ *                      N2 (1000, 600) -- O2 (1100, 600)
+ *                     /
+ *   I (0, 0) ------- N1 (1000, 0) ----- O1 (1100, 0)
+ *
+ * N1 and N2 are the last junctions inside the boundary; O1 and O2 are just outside.
+ */
+const NODE_NAMES = ['I', 'N1', 'N2', 'O1', 'O2'];
+function gate({ entries } = {}) {
+    const t = tinyGraph({
+        nodes: { I: [0, 0], N1: [1000, 0], N2: [1000, 600], O1: [1100, 0], O2: [1100, 600] },
+        roads: [
+            { path: ['I', 'N1'], name: 'South Road' },
+            { path: ['I', 'N2'], name: 'North Road' },
+            { path: ['N1', 'O1'], name: 'South Road' },
+            { path: ['N2', 'O2'], name: 'North Road' },
+        ],
+    });
+    const ring = [at(-1000, -1000), at(1050, -1000), at(1050, 1000), at(-1000, 1000)].map((p) => [p.lng, p.lat]);
+    const entry = (name, node, flags = {}) => ({
+        node: NODE_NAMES.indexOf(node), lng: t.pos(node).lng, lat: t.pos(node).lat, name, in: true, out: true, ...flags,
+    });
+    const zone = { boundary: ring, entries: entries ?? [entry('South Road', 'N1'), entry('North Road', 'N2')] };
+
+    return { ...t, zone, entry };
+}
+
+test('a start outside the area joins at the nearest way in', () => {
+    const t = gate();
+    const r = createRouter(t.graph, [], t.zone).route(at(1500, 50), t.pos('I'));
+
+    assert.equal(r.ok, true);
+    assert.equal(r.entry.name, 'South Road');
+    assert.equal(r.exit, null);
+    assert.ok(t.visits(r, 'N1'));
+    assert.ok(!t.visits(r, 'O1'), 'the route is only the part inside the area');
+    assert.ok(Math.abs(r.distanceM - 1000) < 5, `distance ${r.distanceM}`);
+});
+
+test('a camera on the nearest way in sends the route to another', () => {
+    const t = gate();
+    const r = createRouter(t.graph, [camera(1, 500, 5)], t.zone).route(at(1500, 50), t.pos('I'));
+
+    assert.equal(r.ok, true);
+    assert.equal(r.entry.name, 'North Road');
+    assert.deepEqual(r.camerasPassed, []);
+    assert.equal(r.direct.cameraCount, 1, 'the fastest way in, ignoring cameras, is the one with the camera');
+});
+
+test('a way in that cannot be driven in is not used', () => {
+    const t = gate({ entries: [gate().entry('South Road', 'N1', { in: false }), gate().entry('North Road', 'N2')] });
+    const r = createRouter(t.graph, [], t.zone).route(at(1500, 50), t.pos('I'));
+
+    assert.equal(r.entry.name, 'North Road');
+});
+
+test('a destination outside the area leaves at the nearest way out', () => {
+    const t = gate();
+    const r = createRouter(t.graph, [], t.zone).route(t.pos('I'), at(1500, 650));
+
+    assert.equal(r.ok, true);
+    assert.equal(r.exit.name, 'North Road');
+    assert.equal(r.entry, null);
+    assert.ok(t.visits(r, 'N2'));
+    assert.ok(!t.visits(r, 'O2'));
+});
+
+test('both ends outside the area join and leave it', () => {
+    const t = gate();
+    const r = createRouter(t.graph, [], t.zone).route(at(1500, 50), at(1500, 650));
+
+    assert.equal(r.ok, true);
+    // Joining and leaving by the same road is quicker overall than joining at the nearer one.
+    assert.equal(r.entry.name, 'North Road');
+    assert.equal(r.exit.name, 'North Road');
+});
+
+test('a place too far outside the area is refused', () => {
+    const t = gate();
+    const router = createRouter(t.graph, [], t.zone);
+
+    assert.deepEqual(router.route(at(60000, 0), t.pos('I')), { ok: false, error: 'too_far_outside' });
+    assert.deepEqual(router.route(t.pos('I'), at(60000, 0)), { ok: false, error: 'too_far_outside' });
+});
+
+test('a route inside the area has no entry or exit', () => {
+    const t = gate();
+    const r = createRouter(t.graph, [], t.zone).route(t.pos('I'), t.pos('N2'));
+
+    assert.equal(r.ok, true);
+    assert.equal(r.entry, null);
+    assert.equal(r.exit, null);
+});
+
+test('without a zone every point is treated as inside', () => {
+    const t = gate();
+    const r = createRouter(t.graph, []).route(at(1500, 50), t.pos('I'));
+
+    assert.deepEqual(r, { ok: false, error: 'from_too_far' });
+});

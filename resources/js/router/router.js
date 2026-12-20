@@ -3,13 +3,24 @@
 // No DOM and no network: give it a decoded graph and the camera list, ask for
 // routes. Runs in a Web Worker in the browser and directly under Node in tests.
 
-import { haversineM, pointToSegmentM, makeGrid } from './geo.js';
+import { haversineM, pointToSegmentM, pointInRing, makeGrid } from './geo.js';
 
 export const CAMERA_RADIUS_M = 20;
 export const SNAP_MAX_M = 300;
 export const CAMERA_PENALTY_S = 3600;
 
+// A start or end outside the area is joined to the road network at the entry
+// points nearest it. The drive there is not planned, only estimated.
+export const ENTRY_MAX_M = 30000;
+export const ENTRY_SPREAD_M = 5000;
+const ENTRY_MAX_CANDIDATES = 12;
+// Cameras this close to a route, but not on it, are where another router could stray.
+export const NEAR_MISS_M = 150;
+const APPROACH_DETOUR = 1.3;
+const APPROACH_KPH = 40;
+
 const GRID_CELL_DEG = 0.002;
+const M_PER_DEG = 111195;
 
 // Camera classes, as bits so an edge can carry both.
 const AVOID = 1;      // live and unknown: always avoided
@@ -108,7 +119,12 @@ function sliceLine(line, fromFraction, toFraction) {
     return out.length ? out : [line[0], line[0]];
 }
 
-export function createRouter(graph, cameras) {
+/**
+ * @param zone optional {boundary, entries} from the graph build: the ring that
+ *             bounds the covered area, and the roads that cross it. Without it
+ *             every point counts as inside.
+ */
+export function createRouter(graph, cameras, zone = null) {
     const { nodeCount, edgeCount, edgeOffset, edgeSource, edgeTarget, edgeLengthM, edgeSpeedKph, nodeLng, nodeLat } = graph;
 
     const edgeSeconds = new Float32Array(edgeCount);
@@ -186,6 +202,51 @@ export function createRouter(graph, cameras) {
         return candidates.filter((c) => c.distM < nearest + 0.5);
     }
 
+    const isInside = (point) => !zone?.boundary || pointInRing(point.lng, point.lat, zone.boundary);
+
+    // The edges that arrive at each way-out junction, for a destination outside.
+    const arrivingAt = new Map();
+    if (zone?.entries) {
+        const wanted = new Set(zone.entries.filter((x) => x.out).map((x) => x.node));
+        for (let e = 0; e < edgeCount; e++) {
+            if (!wanted.has(edgeTarget[e])) continue;
+            if (arrivingAt.has(edgeTarget[e])) arrivingAt.get(edgeTarget[e]).push(e);
+            else arrivingAt.set(edgeTarget[e], [e]);
+        }
+    }
+
+    /**
+     * Road positions to start from (or finish at) for a point outside the area:
+     * the nearest ways in (or out), and any nearly as near, so that a camera on
+     * the closest one can be avoided by using another.
+     * Returns null when nothing is near enough.
+     */
+    function entryCandidates(point, direction) {
+        const usable = (zone.entries ?? [])
+            .filter((x) => x[direction])
+            .map((x) => ({ entry: x, distM: haversineM(point.lng, point.lat, x.lng, x.lat) }))
+            .sort((a, b) => a.distM - b.distM);
+        if (usable.length === 0 || usable[0].distM > ENTRY_MAX_M) return null;
+
+        const candidates = [];
+        for (const { entry, distM } of usable.slice(0, ENTRY_MAX_CANDIDATES)) {
+            if (distM > usable[0].distM + ENTRY_SPREAD_M) break;
+            const approachS = (distM * APPROACH_DETOUR) / (APPROACH_KPH / 3.6);
+            const label = { lng: entry.lng, lat: entry.lat, name: entry.name };
+            if (direction === 'in') {
+                for (let e = edgeOffset[entry.node]; e < edgeOffset[entry.node + 1]; e++) {
+                    candidates.push({ edge: e, fraction: 0, distM: 0, approachS, entry: label });
+                }
+            } else {
+                for (const e of arrivingAt.get(entry.node) ?? []) {
+                    candidates.push({ edge: e, fraction: 1, distM: 0, approachS, entry: label });
+                }
+            }
+        }
+
+        return candidates.length ? candidates : null;
+    }
+
     /** Cameras of the given classes within the radius of part of an edge. */
     function camerasAlong(edge, fromFraction, toFraction, classes) {
         const list = edgeCameras.get(edge);
@@ -256,11 +317,11 @@ export function createRouter(graph, cameras) {
             if (end && end.fraction >= start.fraction) {
                 const seconds = (end.fraction - start.fraction) * edgeSeconds[start.edge];
                 const met = camerasAlong(start.edge, start.fraction, end.fraction, avoidClasses);
-                offer(seconds + CAMERA_PENALTY_S * met.length, -1, start, end);
+                offer(seconds + CAMERA_PENALTY_S * met.length + (start.approachS ?? 0) + (end.approachS ?? 0), -1, start, end);
             }
 
             const met = camerasAlong(start.edge, start.fraction, 1, avoidClasses);
-            const remaining = (1 - start.fraction) * edgeSeconds[start.edge] + CAMERA_PENALTY_S * met.length;
+            const remaining = (1 - start.fraction) * edgeSeconds[start.edge] + CAMERA_PENALTY_S * met.length + (start.approachS ?? 0);
             if (remaining < cost[start.edge]) {
                 cost[start.edge] = remaining;
                 startOf.set(start.edge, start);
@@ -282,7 +343,7 @@ export function createRouter(graph, cameras) {
 
                 const end = endsByEdge.get(next);
                 if (end) {
-                    offer(cost[e] + end.fraction * edgeSeconds[next] + partPenalty(e, next, end.fraction), e, null, end);
+                    offer(cost[e] + end.fraction * edgeSeconds[next] + partPenalty(e, next, end.fraction) + (end.approachS ?? 0), e, null, end);
                 }
 
                 const total = cost[e] + edgeSeconds[next] + penalty(e, next);
@@ -352,16 +413,38 @@ export function createRouter(graph, cameras) {
         return [...seen.values()];
     }
 
+    /** Cameras the route comes within NEAR_MISS_M of without passing, from nearest to farthest along no particular order. */
+    function camerasNearRoute(geometry, classes) {
+        const margin = NEAR_MISS_M / M_PER_DEG;
+        let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+        for (const [lng, lat] of geometry) {
+            if (lng < minLng) minLng = lng;
+            if (lng > maxLng) maxLng = lng;
+            if (lat < minLat) minLat = lat;
+            if (lat > maxLat) maxLat = lat;
+        }
+
+        return cameras.filter((c) => {
+            if (!(CLASS_OF[c.status] & classes)) return false;
+            if (c.lng < minLng - margin * 1.7 || c.lng > maxLng + margin * 1.7 || c.lat < minLat - margin || c.lat > maxLat + margin) return false;
+            const d = distanceToLine([c.lng, c.lat], geometry);
+
+            return d > CAMERA_RADIUS_M && d <= NEAR_MISS_M;
+        });
+    }
+
     function nearCamera(point, classes) {
         return cameras.some((c) => (CLASS_OF[c.status] & classes) && haversineM(point.lng, point.lat, c.lng, c.lat) <= CAMERA_RADIUS_M);
     }
 
     return {
         route(from, to, { avoidDisabled = false } = {}) {
-            const starts = snap(from);
-            if (starts.length === 0) return { ok: false, error: 'from_too_far' };
-            const ends = snap(to);
-            if (ends.length === 0) return { ok: false, error: 'to_too_far' };
+            const fromOutside = !isInside(from);
+            const toOutside = !isInside(to);
+            const starts = fromOutside ? entryCandidates(from, 'in') : snap(from);
+            if (!starts?.length) return { ok: false, error: fromOutside ? 'too_far_outside' : 'from_too_far' };
+            const ends = toOutside ? entryCandidates(to, 'out') : snap(to);
+            if (!ends?.length) return { ok: false, error: toOutside ? 'too_far_outside' : 'to_too_far' };
 
             const avoidClasses = avoidDisabled ? AVOID | DISABLED : AVOID;
             const found = search(starts, ends, avoidClasses, to);
@@ -381,9 +464,13 @@ export function createRouter(graph, cameras) {
                 durationS: chosen.durationS,
                 steps: chosen.steps,
                 camerasPassed: camerasPassedBy(chosen.pieces, avoidClasses),
+                camerasNear: camerasNearRoute(chosen.geometry, avoidClasses),
                 disabledPassed: avoidDisabled ? [] : camerasPassedBy(chosen.pieces, DISABLED),
-                startOnCamera: nearCamera(first, avoidClasses),
-                endOnCamera: nearCamera(last, avoidClasses),
+                // Where you join or leave the area: null when the point is inside it.
+                entry: found.start.entry ?? null,
+                exit: found.end.entry ?? null,
+                startOnCamera: !found.start.entry && nearCamera(first, avoidClasses),
+                endOnCamera: !found.end.entry && nearCamera(last, avoidClasses),
                 direct: {
                     distanceM: direct.distanceM,
                     durationS: direct.durationS,

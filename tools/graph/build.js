@@ -1,6 +1,8 @@
 // Builds the road graph the route planner downloads.
 //
-//   node tools/graph/build.js data/osm/greater-london-latest.osm.pbf public/graph
+//   node tools/graph/build.js data/osm/greater-london-latest.osm.pbf public/graph data/osm/greater-london.poly
+//
+// The .poly file is optional but without it the planner cannot route to or from places outside London.
 //
 // Writes <out>/london-<hash>.bin and <out>/manifest.json. Old .bin files in
 // the output folder are removed, so the folder always holds one graph.
@@ -12,12 +14,13 @@ import { gzipSync } from 'node:zlib';
 import { createOSMStream } from 'osm-pbf-parser-node';
 import { encodeGraph } from '../../resources/js/router/graph-format.js';
 import { buildGraph } from './build-graph.js';
+import { writeZone } from './build-zone.js';
 import { keepMainNetwork } from './main-network.js';
 import { blocksCars, isDrivable } from './osm-filter.js';
 
-const [input, outDir] = process.argv.slice(2);
+const [input, outDir, polyFile] = process.argv.slice(2);
 if (!input || !outDir) {
-    console.error('Usage: node tools/graph/build.js <file.osm.pbf> <output folder>');
+    console.error('Usage: node tools/graph/build.js <file.osm.pbf> <output folder> [file.poly]');
     process.exit(1);
 }
 
@@ -98,3 +101,10 @@ writeFileSync(join(outDir, 'manifest.json'), JSON.stringify({
 
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 log(`wrote ${file}: ${mb(bytes.length)} raw, ${mb(gzipSync(bytes).length)} gzipped`);
+
+if (polyFile) {
+    const zone = writeZone(polyFile, outDir);
+    log(`zone: ${zone.boundary.length} boundary points, ${zone.entries.length} entry points`);
+} else {
+    log('no .poly file given: places outside London will not be routable');
+}

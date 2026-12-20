@@ -6,7 +6,7 @@
 //   { type: 'route', id, from: {lng,lat}, to: {lng,lat}, avoidDisabled }
 // Messages out:
 //   { type: 'progress', loaded, total }
-//   { type: 'ready', meta, cameras, updatedAt }
+//   { type: 'ready', meta, cameras, updatedAt, boundary }
 //   { type: 'error', error: 'graph_failed' | 'cameras_failed' }
 //   { type: 'result', id, result }
 
@@ -42,15 +42,31 @@ async function downloadGraph(manifestUrl) {
     }
     if (loaded !== total) throw new Error('graph incomplete');
 
-    return decodeGraph(bytes.buffer);
+    return { graph: decodeGraph(bytes.buffer), manifest };
+}
+
+/** The boundary and the roads across it. Optional: without it the planner only routes inside the graph. */
+async function downloadZone(manifestUrl, manifest) {
+    if (!manifest.zone) return null;
+    try {
+        const response = await fetch(new URL(manifest.zone, manifestUrl), { cache: 'no-cache' });
+        if (!response.ok) return null;
+        const zone = await response.json();
+
+        // Junction numbers only mean something for the graph they were made from.
+        return zone.graph === manifest.file ? zone : null;
+    } catch {
+        return null;
+    }
 }
 
 async function init({ manifestUrl, camerasUrl }) {
     router = null;
 
     let graph;
+    let manifest;
     try {
-        graph = await downloadGraph(manifestUrl);
+        ({ graph, manifest } = await downloadGraph(manifestUrl));
     } catch {
         postMessage({ type: 'error', error: 'graph_failed' });
 
@@ -68,8 +84,9 @@ async function init({ manifestUrl, camerasUrl }) {
         return;
     }
 
-    router = createRouter(graph, data.cameras);
-    postMessage({ type: 'ready', meta: graph.meta, cameras: data.cameras, updatedAt: data.updated_at });
+    const zone = await downloadZone(manifestUrl, manifest);
+    router = createRouter(graph, data.cameras, zone);
+    postMessage({ type: 'ready', meta: graph.meta, cameras: data.cameras, updatedAt: data.updated_at, boundary: zone?.boundary ?? null });
 }
 
 onmessage = ({ data }) => {
