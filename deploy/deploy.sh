@@ -12,8 +12,8 @@ fi
 # The checkout belongs to the web server's user; root may still update it.
 git -c safe.directory="$PWD" pull --ff-only
 composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
-npm ci
-npm run build
+pnpm install --frozen-lockfile
+pnpm run build
 # Only the build needs these, and the server is short of disk.
 rm -rf node_modules
 php artisan migrate --force

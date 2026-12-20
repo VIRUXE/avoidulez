@@ -20,5 +20,6 @@
     "dependencies": {
         "govuk-frontend": "^6.6.0",
         "maplibre-gl": "^6.23.0"
-    }
+    },
+    "packageManager": "pnpm@12.25.1"
 }
