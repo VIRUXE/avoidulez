@@ -41,6 +41,18 @@
             <li>Routing stops at the Greater London boundary. For a place outside it we choose the road in, but do not plan the drive to it. The boundary is approximate, so a camera right on it may be missed.</li>
         </ul>
 
+        <h2 class="govuk-heading-m">What it costs</h2>
+        <p class="govuk-body">The charge is £12.50 a day for a car, van or motorcycle that does not meet the ULEZ standards. If it is not paid by midnight on the third day after you drive in the zone, TfL sends a penalty charge notice for £180, reduced to £90 if you pay within 14 days. See <a class="govuk-link" href="https://tfl.gov.uk/modes/driving/ultra-low-emission-zone/penalty-charges-for-ulez" rel="noopener">TfL’s penalty charges page</a>.</p>
+
+        <h2 class="govuk-heading-m">Does the ULEZ cut pollution?</h2>
+        <p class="govuk-body">London’s air has got much cleaner since 2017. How much of that is down to the ULEZ depends on who you ask and how they measure it.</p>
+        <ul class="govuk-list govuk-list--bullet">
+            <li>A <a class="govuk-link" href="https://doi.org/10.1038/s44407-025-00030-9" rel="noopener">University of Birmingham study (2025)</a> found the first central London zone cut nitrogen dioxide (NO<sub>2</sub>) by about 20% at roadside monitors in 2019. It found no measurable effect from the 2023 expansion to all of London, possibly because many people had already replaced their cars before it started.</li>
+            <li>An <a class="govuk-link" href="https://doi.org/10.1088/1748-9326/ac30c1" rel="noopener">Imperial College study (2021)</a> found the 2019 zone cut NO<sub>2</sub> by under 3% on average, against a longer-term fall that was already happening.</li>
+            <li>The <a class="govuk-link" href="https://www.london.gov.uk/programmes-strategies/environment-and-climate-change/environment-and-climate-change-publications/london-wide-ultra-low-emission-zone-one-year-report" rel="noopener">Mayor and TfL’s own report (2025)</a> estimates roadside NO<sub>2</sub> in outer London was 4.8% lower after a year than it would have been without the expansion. It was reviewed by independent experts, but written by the bodies that run the scheme.</li>
+        </ul>
+        <p class="govuk-body">The pollution readings come from the <a class="govuk-link" href="https://www.londonair.org.uk/LondonAir/General/about.aspx" rel="noopener">London Air Quality Network</a>, set up in 1993 and now run by Imperial College London. Its monitors are owned by local councils, TfL, Defra and business groups, and anyone can download the data. Recent readings can change for up to a year while they are checked.</p>
+
         <h2 class="govuk-heading-m">Help keep it accurate</h2>
         <p class="govuk-body">If you see a camera that is not on the map, or one that has changed, <a class="govuk-link" href="{{ route('submissions.create') }}">report it</a>.</p>
 
