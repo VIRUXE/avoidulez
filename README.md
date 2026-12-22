@@ -97,9 +97,9 @@ php artisan cameras:street-view record results.json --enlarged # save what they 
 
 Judge every picture from its enlarged view in `storage/app/private/street-view/large`:
 cameras are easily missed at normal size. Without `--enlarged`, `record` refuses
-`no_camera` and `unclear`.
+`pole_cut`, `no_camera` and `unclear`.
 
-`results.json` maps camera IDs to `camera_seen`, `no_camera` or `unclear`, like
+`results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, like
 `{"84": "camera_seen"}`. Results and check dates show on the re-check page; they
 never change a camera's status. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
 (5,000 by default) and start again the next month. The Google Cloud

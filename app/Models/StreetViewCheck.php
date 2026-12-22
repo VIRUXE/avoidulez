@@ -12,6 +12,7 @@ class StreetViewCheck extends Model
     /** What a check can find, and how pages say it. */
     public const RESULTS = [
         'camera_seen' => 'Camera visible',
+        'pole_cut' => 'Pole cut down',
         'no_camera' => 'Pole without a camera',
         'unclear' => 'Could not tell',
     ];

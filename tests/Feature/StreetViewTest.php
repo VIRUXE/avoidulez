@@ -164,7 +164,7 @@ class StreetViewTest extends TestCase
         $this->assertSame([1280, 960], array_slice(getimagesize($large), 0, 2));
 
         $file = storage_path('results.json');
-        foreach (['unclear', 'no_camera'] as $result) {
+        foreach (['unclear', 'pole_cut', 'no_camera'] as $result) {
             file_put_contents($file, json_encode([$camera->id => $result]));
             $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])
                 ->expectsOutputToContain('Nothing recorded')->assertFailed();

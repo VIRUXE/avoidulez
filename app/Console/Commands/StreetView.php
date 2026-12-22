@@ -21,7 +21,7 @@ class StreetView extends Command
 {
     protected $signature = 'cameras:street-view
         {action=status : status, lookup (free), images (uses the monthly allowance) or record}
-        {file? : For record: a JSON file of camera ID => camera_seen, no_camera or unclear}
+        {file? : For record: a JSON file of camera ID => camera_seen, pole_cut, no_camera or unclear}
         {--limit= : How many cameras to do in this run}
         {--enlarged : For record: every picture was judged from its enlarged view}';
 
@@ -30,7 +30,7 @@ class StreetView extends Command
     private const BATCH = 20;
 
     /** A dark camera on a dark wall is easily missed in a small picture, so these need the enlarged view. */
-    private const NEEDS_ENLARGED = ['no_camera', 'unclear'];
+    private const NEEDS_ENLARGED = ['pole_cut', 'no_camera', 'unclear'];
 
     /** Look again after this long, as Google adds pictures and changes panorama IDs. */
     private const STALE_DAYS = 30;
@@ -124,7 +124,7 @@ class StreetView extends Command
             ->get()
             // Second looks first, then cameras whose state is not known at all.
             ->sortBy(fn (StreetViewCheck $check) => match (true) {
-                in_array($check->result, self::NEEDS_ENLARGED, true) => 0,
+                in_array($check->result, ['no_camera', 'unclear'], true) => 0,
                 $check->camera->status === CameraStatus::Unknown => 1,
                 default => 2,
             })
