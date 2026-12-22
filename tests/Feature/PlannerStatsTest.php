@@ -22,6 +22,17 @@ class PlannerStatsTest extends TestCase
         $this->assertSame(1, PlannerStat::where('event', 'route_cameras')->value('count'));
     }
 
+    public function test_every_failure_reason_the_planner_sends_is_counted(): void
+    {
+        preg_match_all("/'((?:fail|place)_[a-z_]+)'/", file_get_contents(resource_path('js/planner/stats.js')), $sent);
+        $this->assertCount(7, $sent[1]);
+
+        foreach ($sent[1] as $event) {
+            $this->postJson('/api/stats', ['event' => $event])->assertNoContent();
+            $this->assertSame(1, PlannerStat::where('event', $event)->value('count'));
+        }
+    }
+
     public function test_counts_are_kept_per_day(): void
     {
         $this->travelTo('2026-12-19 23:50:00');

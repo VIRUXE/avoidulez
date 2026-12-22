@@ -27,6 +27,8 @@ class StatsOverview extends StatsOverviewWidget
             ->selectRaw('event, sum(`count`) as n, sum(total_ms) as ms')->groupBy('event')->get()->keyBy('event');
         $n = fn (string $event) => (int) ($week[$event]->n ?? 0);
         $routes = array_sum(array_map($n, PlannerStat::ROUTE_EVENTS));
+        $failed = array_sum(array_map($n, PlannerStat::FAILURE_EVENTS));
+        $refused = array_sum(array_map($n, PlannerStat::PLACE_EVENTS));
         $loads = $n('graph_loaded');
 
         return [
@@ -43,7 +45,18 @@ class StatsOverview extends StatsOverviewWidget
             Stat::make('Routes planned, last 7 days', $routes)
                 ->description(sprintf(
                     '%d camera-free, %d past disabled cameras, %d past working cameras, %d failed',
-                    $n('route_clear'), $n('route_caution'), $n('route_cameras'), $n('route_none'),
+                    $n('route_clear'), $n('route_caution'), $n('route_cameras'), $failed,
+                )),
+            Stat::make('Failed routes, last 7 days', $failed)
+                ->description(sprintf(
+                    '%d start too far from a road, %d destination too far from a road, %d too far outside London, %d no way through, %d reason not recorded',
+                    $n('fail_from_too_far'), $n('fail_to_too_far'), $n('fail_too_far_outside'),
+                    $n('fail_no_route'), $n('route_none'),
+                )),
+            Stat::make('Places not accepted, last 7 days', $refused)
+                ->description(sprintf(
+                    '%d not found, %d too far from London, %d place search not working',
+                    $n('place_not_found'), $n('place_outside_area'), $n('place_search_failed'),
                 )),
             Stat::make('Road map load, last 7 days', $loads ? number_format($week['graph_loaded']->ms / $loads / 1000, 1).' s' : 'No loads yet')
                 ->description($loads ? "average over {$loads} loads" : null),

@@ -10,7 +10,7 @@
 
         <h2 class="govuk-heading-m">If you only plan routes</h2>
         <p class="govuk-body">We store nothing about you. Routes are worked out in your browser and are not sent to us.</p>
-        <p class="govuk-body">We count how many routes are planned each day, whether a camera-free route was found, and how long the road map took to load. These are plain daily totals: no places, no routes and nothing that identifies you.</p>
+        <p class="govuk-body">We count how many routes are planned each day, whether a camera-free route was found, why a route or place did not work (such as “place not found”), and how long the road map took to load. These are plain daily totals: no places, no routes and nothing that identifies you.</p>
         <p class="govuk-body">Places you type are sent to a place search service (Photon, or postcodes.io for postcodes) to find them. Map images come from OpenFreeMap. Those services see your IP address, as any website does.</p>
 
         <h2 class="govuk-heading-m">If you sign in</h2>

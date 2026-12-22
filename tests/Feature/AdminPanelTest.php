@@ -112,13 +112,24 @@ class AdminPanelTest extends TestCase
             ['day' => $today, 'event' => 'route_caution', 'count' => 1, 'total_ms' => 0],
             ['day' => $today, 'event' => 'route_cameras', 'count' => 2, 'total_ms' => 0],
             ['day' => $today, 'event' => 'route_none', 'count' => 1, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'fail_from_too_far', 'count' => 2, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'fail_to_too_far', 'count' => 3, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'fail_too_far_outside', 'count' => 4, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'fail_no_route', 'count' => 5, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'place_not_found', 'count' => 7, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'place_outside_area', 'count' => 8, 'total_ms' => 0],
+            ['day' => $today, 'event' => 'place_search_failed', 'count' => 9, 'total_ms' => 0],
             ['day' => $today, 'event' => 'graph_loaded', 'count' => 4, 'total_ms' => 10000],
             ['day' => now()->subDays(30)->toDateString(), 'event' => 'route_clear', 'count' => 500, 'total_ms' => 0],
         ]);
 
         $this->get('/admin')->assertOk()
             ->assertSee('Routes planned, last 7 days')
-            ->assertSee('6 camera-free, 1 past disabled cameras, 2 past working cameras, 1 failed')
+            ->assertSee('6 camera-free, 1 past disabled cameras, 2 past working cameras, 15 failed')
+            ->assertSee('Failed routes, last 7 days')
+            ->assertSee('2 start too far from a road, 3 destination too far from a road, 4 too far outside London, 5 no way through, 1 reason not recorded')
+            ->assertSee('Places not accepted, last 7 days')
+            ->assertSee('7 not found, 8 too far from London, 9 place search not working')
             ->assertSee('Road map load, last 7 days')->assertSee('2.5 s')
             ->assertSee('average over 4 loads');
     }

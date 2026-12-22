@@ -4,7 +4,7 @@ import { search, inBbox } from './geocode.js';
 import { streetViewUrl } from './gmaps.js';
 import { createMap } from './map.js';
 import { renderError, renderResult, errorMessage } from './results.js';
-import { outcomeOf, sendStat } from './stats.js';
+import { outcomeOf, refusalOf, sendStat } from './stats.js';
 
 const root = document.getElementById('planner');
 const form = document.getElementById('planner-form');
@@ -137,13 +137,20 @@ function setFieldError(which, code) {
     field.input.classList.toggle('govuk-input--error', Boolean(code));
 }
 
+/** Shows why a place was turned down, and counts the reason. */
+function refusePlace(which, code) {
+    setFieldError(which, code);
+    const event = refusalOf(code);
+    if (event) sendStat(event, statTarget);
+}
+
 function setPoint(which, point, label) {
     const field = fields[which];
     hideSuggestions(which);
     if (!inBbox(point.lng, point.lat, reach())) {
         state.points[which] = null;
         map.setMarker(which, null);
-        setFieldError(which, 'outside_area');
+        refusePlace(which, 'outside_area');
 
         return false;
     }
@@ -257,14 +264,14 @@ async function resolve(which) {
     try {
         const results = await search(text, reach());
         if (results.length === 0) {
-            setFieldError(which, 'not_found');
+            refusePlace(which, 'not_found');
 
             return false;
         }
 
         return setPoint(which, results[0], results[0].label);
     } catch {
-        setFieldError(which, 'search_failed');
+        refusePlace(which, 'search_failed');
 
         return false;
     }
