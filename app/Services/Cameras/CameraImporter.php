@@ -66,8 +66,9 @@ class CameraImporter
             }
 
             $values = [
-                'lat' => $row->lat,
-                'lng' => $row->lng,
+                // As many decimals as the database keeps, or every import would seem to move the camera.
+                'lat' => round($row->lat, 6),
+                'lng' => round($row->lng, 6),
                 'status' => $this->statuses->map($row->rawStatus),
                 'raw_status' => $row->rawStatus,
                 'mount' => $row->mount,

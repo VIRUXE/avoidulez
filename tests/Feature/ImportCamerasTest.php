@@ -78,6 +78,23 @@ class ImportCamerasTest extends TestCase
         $this->assertSame(2, CameraChange::count());
     }
 
+    public function test_positions_are_kept_to_what_the_database_holds_so_a_rerun_moves_nothing(): void
+    {
+        $kml = str_replace('<coordinates>', '<coordinates>0.0000004', file_get_contents(base_path('tests/fixtures/cameras.kml')));
+        $kml = preg_replace('/<coordinates>0\.0000004\s*(-?\d+\.\d{1,6})\d*,(\d+\.\d{1,6})\d*/', '<coordinates>${1}4,${2}4', $kml);
+        $path = tempnam(sys_get_temp_dir(), 'kml');
+        file_put_contents($path, $kml);
+        $this->artisan('cameras:import', ['paths' => [$path]])->assertSuccessful();
+
+        // What MariaDB does to a decimal(9,6) column; SQLite keeps every digit.
+        foreach (Camera::all() as $camera) {
+            $this->assertSame([round($camera->lat, 6), round($camera->lng, 6)], [$camera->lat, $camera->lng]);
+        }
+        $this->artisan('cameras:import', ['paths' => [$path]])->expectsOutputToContain('updated: 0')->assertSuccessful();
+        $this->assertSame(0, CameraChange::count());
+        unlink($path);
+    }
+
     public function test_bad_rows_are_counted_not_fatal(): void
     {
         $this->import()
