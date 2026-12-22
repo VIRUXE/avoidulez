@@ -53,9 +53,9 @@ test('cameras that could not be avoided are a warning, each listed', () => {
 
     assert.match(out, /This route passes 2 known cameras/);
     assert.match(out, /app-result-panel--warning/);
-    assert.match(out, /Camera #11/);
-    assert.match(out, /Camera #12/);
-    assert.match(out, /date not known/);
+    assert.match(out, /Camera 11: In place/);
+    assert.match(out, /Camera 12: Not confirmed/);
+    assert.match(out, /date of last report not known/);
     assert.doesNotMatch(out, /No known cameras/);
 });
 
@@ -71,9 +71,9 @@ test('disabled cameras on the route bring a caution with what was reported and w
     ] }));
 
     assert.match(out, /Take care: this route passes 3 cameras reported disabled\. They may have been repaired since\./);
-    assert.match(out, /Camera #21: Polecut, last seen on 2024-03-04/);
-    assert.match(out, /Camera #22: Painted, last seen on 2023-11-13/);
-    assert.match(out, /Camera #23: destroyed, last seen on 2024-03-04/);
+    assert.match(out, /Camera 21: Broken or missing, last reported on 2024-03-04/);
+    assert.match(out, /Camera 22: Covered up, last reported on 2023-11-13/);
+    assert.match(out, /Camera 23: Broken or missing, last reported on 2024-03-04/);
     assert.match(out, /No known cameras on this route/, 'disabled cameras do not turn the panel into a warning');
 });
 
@@ -104,7 +104,7 @@ test('text from the data is escaped', () => {
     }));
 
     assert.doesNotMatch(out, /<script>alert|<img src=x/);
-    assert.match(out, /&lt;script&gt;/);
+    assert.match(out, /&lt;img src=x/);
 });
 
 test('no result ever promises anything', () => {

@@ -1,6 +1,7 @@
 // Builds the HTML for a planned route and for errors. Pure functions: text in,
 // markup out, so the wording can be tested without a browser.
 
+import { lastNews, statusLabel } from './describe.js';
 import { googleMapsUrl } from './gmaps.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -22,9 +23,7 @@ export function formatMinutes(seconds) {
 }
 
 function cameraLine(camera, formatDate) {
-    const reported = camera.raw_status || camera.status;
-
-    return `Camera #${escapeHtml(camera.id)}: ${escapeHtml(reported)}, last seen ${escapeHtml(formatDate(camera.last_observed_at))}`;
+    return `Camera ${escapeHtml(camera.id)}: ${escapeHtml(statusLabel(camera))}, ${escapeHtml(lastNews(camera, formatDate))}`;
 }
 
 function comparison(result) {
