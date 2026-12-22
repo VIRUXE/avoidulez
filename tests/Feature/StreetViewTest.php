@@ -146,6 +146,54 @@ class StreetViewTest extends TestCase
         $this->assertFileExists(storage_path("app/private/street-view/{$unknown->id}.jpg"));
     }
 
+    private function picture(): string
+    {
+        ob_start();
+        imagejpeg(imagecreatetruecolor(640, 640));
+
+        return ob_get_clean();
+    }
+
+    public function test_a_doubtful_result_needs_the_enlarged_view(): void
+    {
+        Http::fake(['*' => Http::response($this->picture())]);
+        $camera = Camera::factory()->create();
+        $this->check($camera);
+        $this->artisan('cameras:street-view images')->assertSuccessful();
+        $large = storage_path("app/private/street-view/large/{$camera->id}.jpg");
+        $this->assertSame([1280, 960], array_slice(getimagesize($large), 0, 2));
+
+        $file = storage_path('results.json');
+        foreach (['unclear', 'no_camera'] as $result) {
+            file_put_contents($file, json_encode([$camera->id => $result]));
+            $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])
+                ->expectsOutputToContain('Nothing recorded')->assertFailed();
+            $this->assertNull($camera->streetViewCheck()->first()->result);
+        }
+
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true])->assertSuccessful();
+        $this->assertSame('no_camera', $camera->streetViewCheck()->first()->result);
+        $this->assertFileDoesNotExist($large);
+    }
+
+    public function test_second_looks_come_before_everything_else(): void
+    {
+        Http::fake(['*' => Http::response($this->picture())]);
+        $this->check(Camera::factory()->create(['status' => CameraStatus::Unknown]));
+        $again = Camera::factory()->create(['status' => CameraStatus::Live]);
+        $this->check($again, ['result' => 'unclear', 'checked_at' => now()]);
+
+        $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
+        $this->assertFileExists(storage_path("app/private/street-view/{$again->id}.jpg"));
+    }
+
+    public function test_the_daily_refusal_is_explained(): void
+    {
+        Http::fake(['*' => Http::response('', 403)]);
+        $this->check(Camera::factory()->create());
+        $this->artisan('cameras:street-view images')->expectsOutputToContain('daily limit')->assertFailed();
+    }
+
     public function test_the_month_follows_pacific_time(): void
     {
         $this->travelTo('2027-01-01 05:00:00');

@@ -92,8 +92,12 @@ run carries on from the last. It needs `GOOGLE_STREET_VIEW_KEY` in `.env`.
 php artisan cameras:street-view status           # progress and images left this month
 php artisan cameras:street-view lookup           # free: find a Street View link for every camera
 php artisan cameras:street-view images --limit=50   # fetch pictures to look at (counts towards the limit)
-php artisan cameras:street-view record results.json # save what they showed, delete the pictures
+php artisan cameras:street-view record results.json --enlarged # save what they showed, delete the pictures
 ```
+
+Judge every picture from its enlarged view in `storage/app/private/street-view/large`:
+cameras are easily missed at normal size. Without `--enlarged`, `record` refuses
+`no_camera` and `unclear`.
 
 `results.json` maps camera IDs to `camera_seen`, `no_camera` or `unclear`, like
 `{"84": "camera_seen"}`. Results and check dates show on the re-check page; they

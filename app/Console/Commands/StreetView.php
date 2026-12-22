@@ -22,11 +22,15 @@ class StreetView extends Command
     protected $signature = 'cameras:street-view
         {action=status : status, lookup (free), images (uses the monthly allowance) or record}
         {file? : For record: a JSON file of camera ID => camera_seen, no_camera or unclear}
-        {--limit= : How many cameras to do in this run}';
+        {--limit= : How many cameras to do in this run}
+        {--enlarged : For record: every picture was judged from its enlarged view}';
 
     protected $description = 'Find Street View links for cameras and record what they show';
 
     private const BATCH = 20;
+
+    /** A dark camera on a dark wall is easily missed in a small picture, so these need the enlarged view. */
+    private const NEEDS_ENLARGED = ['no_camera', 'unclear'];
 
     /** Look again after this long, as Google adds pictures and changes panorama IDs. */
     private const STALE_DAYS = 30;
@@ -118,8 +122,12 @@ class StreetView extends Command
             ->with('camera:id,status')
             ->orderBy('camera_id')
             ->get()
-            // Where the state is not known at all, a look tells us most.
-            ->sortBy(fn (StreetViewCheck $check) => $check->camera->status === CameraStatus::Unknown ? 0 : 1)
+            // Second looks first, then cameras whose state is not known at all.
+            ->sortBy(fn (StreetViewCheck $check) => match (true) {
+                in_array($check->result, self::NEEDS_ENLARGED, true) => 0,
+                $check->camera->status === CameraStatus::Unknown => 1,
+                default => 2,
+            })
             ->reject(fn (StreetViewCheck $check) => is_file($this->imagePath($check->camera_id)))
             ->take((int) ($this->option('limit') ?? 50));
 
@@ -153,6 +161,11 @@ class StreetView extends Command
 
                 continue;
             }
+            if ($response->status() === 403) {
+                $this->warn("Google refused (HTTP 403), most likely the project's daily limit. Saved {$saved}. Run it again tomorrow.");
+
+                return self::FAILURE;
+            }
             if (! $response->successful()) {
                 $this->error("Street View answered HTTP {$response->status()}. Stopped.");
 
@@ -160,6 +173,7 @@ class StreetView extends Command
             }
 
             File::put($this->imagePath($check->camera_id), $response->body());
+            $this->enlarge($check->camera_id);
             $saved++;
         }
 
@@ -177,6 +191,14 @@ class StreetView extends Command
             return self::FAILURE;
         }
 
+        $small = array_keys(array_intersect($results, self::NEEDS_ENLARGED));
+        if ($small && ! $this->option('enlarged')) {
+            $this->error('Nothing recorded. Look at the enlarged views in '.$this->imageDir().'/large of cameras '
+                .implode(', ', $small).', then record again with --enlarged.');
+
+            return self::FAILURE;
+        }
+
         $recorded = 0;
         foreach ($results as $cameraId => $result) {
             $check = StreetViewCheck::where('camera_id', $cameraId)->first();
@@ -186,12 +208,32 @@ class StreetView extends Command
                 continue;
             }
             $check->update(['result' => $result, 'checked_pano_id' => $check->pano_id, 'checked_at' => now()]);
-            File::delete($this->imagePath((int) $cameraId));
+            File::delete([$this->imagePath((int) $cameraId), $this->largePath((int) $cameraId)]);
             $recorded++;
         }
         $this->info("Recorded {$recorded} checks.");
 
         return self::SUCCESS;
+    }
+
+    /** The part a camera can be in, sky to street, at twice the size. */
+    private function enlarge(int $cameraId): void
+    {
+        $image = @imagecreatefromstring(File::get($this->imagePath($cameraId)));
+        if ($image === false) {
+            $this->warn("The picture of camera #{$cameraId} could not be enlarged.");
+
+            return;
+        }
+
+        File::ensureDirectoryExists($this->imageDir().'/large');
+        $band = imagecrop($image, ['x' => 0, 'y' => 60, 'width' => imagesx($image), 'height' => min(480, imagesy($image) - 60)]);
+        imagejpeg(imagescale($band, imagesx($band) * 2, -1, IMG_BICUBIC), $this->largePath($cameraId), 90);
+    }
+
+    private function largePath(int $cameraId): string
+    {
+        return $this->imageDir()."/large/{$cameraId}.jpg";
     }
 
     private function imageDir(): string
