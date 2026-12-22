@@ -187,6 +187,53 @@ class StreetViewTest extends TestCase
         $this->assertFileExists(storage_path("app/private/street-view/{$again->id}.jpg"));
     }
 
+    public function test_an_unsettled_camera_is_looked_at_from_the_other_directions(): void
+    {
+        Http::fake(['*' => Http::response($this->picture())]);
+        $camera = Camera::factory()->create();
+        $check = $this->check($camera, ['heading' => 30, 'result' => 'unclear', 'checked_pano_id' => 'PANO', 'checked_at' => now()]);
+        $this->check(Camera::factory()->create(), ['result' => 'camera_seen', 'checked_pano_id' => 'PANO', 'checked_at' => now()]);
+
+        $this->artisan('cameras:street-view around')->assertSuccessful();
+        $this->assertSame(['255', '300', '345', '75', '120', '165', '210'], collect(Http::recorded())->map(fn ($r) => (string) $r[0]['heading'])->all());
+        $this->assertSame(7, app(StreetViewBudget::class)->used());
+        $around = storage_path("app/private/street-view/around/{$camera->id}_-90.jpg");
+        $this->assertSame(1280, getimagesize($around)[0]);
+
+        // Nothing is fetched twice.
+        $this->artisan('cameras:street-view around')->assertSuccessful();
+        $this->assertSame(7, app(StreetViewBudget::class)->used());
+
+        $file = tempnam(sys_get_temp_dir(), 'sv');
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'turn' => 30]]));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--around' => true])->assertFailed();
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'turn' => -90]]));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--around' => true])->assertSuccessful();
+        $this->assertSame(300, $check->refresh()->heading);
+        $this->assertFileDoesNotExist($around);
+
+        // A later lookup that finds the same panorama leaves the view facing the camera.
+        $check->update(['pano_id' => 'P1', 'looked_up_at' => now()->subYear()]);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*' => Http::response($this->metadata(now()->format('Y-m')))]);
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertSame(300, $check->refresh()->heading);
+        unlink($file);
+    }
+
+    public function test_a_camera_stays_to_look_around_until_that_is_done(): void
+    {
+        $check = $this->check(Camera::factory()->create());
+        $file = tempnam(sys_get_temp_dir(), 'sv');
+        file_put_contents($file, json_encode([$check->camera_id => 'unclear']));
+
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true])->assertSuccessful();
+        $this->assertSame(1, StreetViewCheck::toLookAround()->count());
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true, '--around' => true])->assertSuccessful();
+        $this->assertSame(0, StreetViewCheck::toLookAround()->count());
+        unlink($file);
+    }
+
     public function test_the_daily_refusal_is_explained(): void
     {
         Http::fake(['*' => Http::response('', 403)]);

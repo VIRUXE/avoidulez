@@ -92,12 +92,18 @@ run carries on from the last. It needs `GOOGLE_STREET_VIEW_KEY` in `.env`.
 php artisan cameras:street-view status           # progress and images left this month
 php artisan cameras:street-view lookup           # free: find a Street View link for every camera
 php artisan cameras:street-view images --limit=50   # fetch pictures to look at (counts towards the limit)
+php artisan cameras:street-view around --limit=25   # the rest of the circle for cameras not settled (7 images each)
 php artisan cameras:street-view record results.json --enlarged # save what they showed, delete the pictures
 ```
 
 Judge every picture from its enlarged view in `storage/app/private/street-view/large`:
 cameras are easily missed at normal size. Without `--enlarged`, `record` refuses
 `pole_cut`, `no_camera` and `unclear`.
+
+The camera is often beside the first view. `around` fetches the other seven
+views of the full circle for cameras recorded `unclear` or `no_camera`. Record those with
+`--enlarged --around`, adding `"turn": -45` (or -135, -90, 45, 90, 135, 180) when the camera is in that
+view, so links open facing it.
 
 `results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, like
 `{"84": "camera_seen"}`, or to a result with a note on where to look:
