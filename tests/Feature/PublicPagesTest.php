@@ -16,13 +16,15 @@ class PublicPagesTest extends TestCase
     public function test_public_pages_load_with_the_required_footer(): void
     {
         foreach (self::PAGES as $page) {
-            $this->get($page)->assertOk()
+            $response = $this->get($page)->assertOk()
                 ->assertSee('Not affiliated with TfL or the UK government')
-                ->assertDontSee('juliemaps')
                 ->assertSee('open source')
                 ->assertSee('href="https://github.com/VIRUXE/avoidulez.co.uk"', false)
                 ->assertSee('OpenStreetMap contributors')
                 ->assertSee('Avoid ULEZ');
+
+            // Only the About page credits the community maps the camera data came from.
+            $page === '/about' ? $response->assertSee('juliemaps') : $response->assertDontSee('juliemaps');
         }
     }
 
