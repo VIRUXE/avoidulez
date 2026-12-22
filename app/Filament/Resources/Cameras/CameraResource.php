@@ -83,8 +83,11 @@ class CameraResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('streetViewCheck'))
-            ->defaultSort('id', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('streetViewCheck')
+                ->select('cameras.*')
+                // The later of the last edit and the last Street View check.
+                ->selectRaw('coalesce((select s.checked_at from street_view_checks s where s.camera_id = cameras.id and s.checked_at > cameras.updated_at), cameras.updated_at) as changed_at'))
+            ->defaultSort(fn (Builder $query) => $query->orderByDesc('changed_at')->orderByDesc('cameras.id'))
             ->columns([
                 TextColumn::make('id')->sortable()->searchable(),
                 TextColumn::make('source_ref')->label('Juliemaps #')->sortable()->searchable()->placeholder('—'),
@@ -104,6 +107,8 @@ class CameraResource extends Resource
                 TextColumn::make('streetViewState')->label('Current state')->wrap()->size('sm')
                     ->state(fn (Camera $record) => $record->streetViewState()),
                 TextColumn::make('streetViewCheck.checked_at')->label('Checked')->date('j M Y')->sortable()->placeholder('—'),
+                TextColumn::make('changed_at')->label('Last changed')->dateTime('j M Y, H:i')
+                    ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy('changed_at', $direction)),
                 TextColumn::make('raw_status')->label('Reported as')->placeholder('—')->toggleable(),
                 TextColumn::make('zone_code')->label('Zone')->placeholder('—')->sortable(),
                 TextColumn::make('borough')->searchable()->sortable()->placeholder('—'),
