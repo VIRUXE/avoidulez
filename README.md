@@ -100,10 +100,12 @@ cameras are easily missed at normal size. Without `--enlarged`, `record` refuses
 `pole_cut`, `no_camera` and `unclear`.
 
 `results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, like
-`{"84": "camera_seen"}`. Results and check dates show on the re-check page; they
-never change a camera's status. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
+`{"84": "camera_seen"}`, or to a result with a note on where to look:
+`{"84": {"result": "camera_seen", "note": "on the arm left of the light"}}`. Results and
+check dates show on the re-check page, and with the note on each camera in the admin
+panel; they never change a camera's status. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
 (5,000 by default) and start again the next month. The Google Cloud
-project also has its own limit of 200 images a day; past it Google answers HTTP 403,
+project also has its own limit of 1,000 images a day; past it Google answers HTTP 403,
 and the run can carry on the next day. Google's terms restrict
 storing Street View images and building datasets from them.
 

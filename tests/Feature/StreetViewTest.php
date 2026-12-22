@@ -224,6 +224,28 @@ class StreetViewTest extends TestCase
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
     }
 
+    public function test_a_result_can_carry_a_note_on_where_to_look(): void
+    {
+        $camera = Camera::factory()->create();
+        StreetViewCheck::create(['camera_id' => $camera->id, 'pano_id' => 'P', 'heading' => 1, 'newer_image' => true, 'looked_up_at' => now()]);
+        $file = tempnam(sys_get_temp_dir(), 'sv');
+
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left of the light']]));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertSuccessful();
+        $this->assertDatabaseHas('street_view_checks', ['camera_id' => $camera->id, 'result' => 'camera_seen', 'note' => 'left of the light']);
+
+        foreach ([['note' => 'no result'], ['result' => 'camera_seen', 'note' => str_repeat('x', 256)], ['result' => 'nonsense'], 5] as $bad) {
+            file_put_contents($file, json_encode([$camera->id => $bad]));
+            $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
+        }
+        // The note belongs to one result, so a new result without one clears it. The doubtful check still applies.
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'unclear']]));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true])->assertSuccessful();
+        $this->assertDatabaseHas('street_view_checks', ['camera_id' => $camera->id, 'result' => 'unclear', 'note' => null]);
+        unlink($file);
+    }
+
     public function test_recheck_puts_unsettled_cameras_with_a_newer_picture_first(): void
     {
         $oldest = Camera::factory()->create(['last_observed_at' => '2023-01-01']);

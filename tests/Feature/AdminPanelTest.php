@@ -54,6 +54,29 @@ class AdminPanelTest extends TestCase
         return $admin;
     }
 
+    public function test_each_camera_shows_its_street_view_check(): void
+    {
+        $this->admin();
+        [$seen, $unclear, $new] = Camera::factory()->count(3)->create();
+        foreach ([[$seen, 'camera_seen', 'dark camera on arm left of the traffic light'], [$unclear, 'unclear', null]] as [$camera, $result, $note]) {
+            \App\Models\StreetViewCheck::create(['camera_id' => $camera->id, 'pano_id' => 'PANO'.$camera->id, 'heading' => 90, 'newer_image' => true,
+                'looked_up_at' => now(), 'result' => $result, 'note' => $note, 'checked_at' => '2026-12-22 10:00:00']);
+        }
+
+        Livewire::test(ListCameras::class)
+            ->assertSee('Camera visible')->assertSee('dark camera on arm left of the traffic light')->assertSee('22 Dec 2026')->assertSee('PANO'.$seen->id)
+            ->filterTable('street_view', 'camera_seen')->assertCanSeeTableRecords([$seen])->assertCanNotSeeTableRecords([$unclear, $new])
+            ->filterTable('street_view', 'none')->assertCanSeeTableRecords([$new])->assertCanNotSeeTableRecords([$seen, $unclear])
+            ->removeTableFilters()->sortTable('streetViewCheck.checked_at')->assertCanSeeTableRecords([$seen, $unclear, $new]);
+
+        Livewire::test(EditCamera::class, ['record' => $seen->id])
+            ->assertSee('Camera visible')->assertSee('dark camera on arm left of the traffic light')->assertSee('PANO'.$seen->id)
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame('camera_seen', $seen->streetViewCheck()->value('result'));
+        Livewire::test(EditCamera::class, ['record' => $new->id])->assertSee('Not checked yet');
+        $this->get('/admin/cameras/create')->assertOk()->assertDontSee('Street View check');
+    }
+
     public function test_the_dashboard_shows_the_counts(): void
     {
         $this->admin();

@@ -7,14 +7,17 @@ use App\Filament\Resources\Cameras\Pages\CreateCamera;
 use App\Filament\Resources\Cameras\Pages\EditCamera;
 use App\Filament\Resources\Cameras\Pages\ListCameras;
 use App\Models\Camera;
+use App\Models\StreetViewCheck;
 use App\Services\Cameras\CameraEditor;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -22,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class CameraResource extends Resource
 {
@@ -45,12 +49,38 @@ class CameraResource extends Resource
             Select::make('mount')->native(false)
                 ->options(['traf' => 'Traffic lights', 'pole' => 'Own pole', 'high' => 'High mast or gantry', 'other' => 'Other']),
             TextInput::make('bearing')->label('Facing (compass bearing)')->integer()->minValue(0)->maxValue(359),
+            Section::make('Street View check')
+                ->description('What was seen in Street View. It does not change the status above.')
+                ->hiddenOn('create')
+                ->columnSpanFull()
+                ->columns(3)
+                ->schema([
+                    TextEntry::make('streetViewCheck.result')->label('Result')->badge()->placeholder('Not checked yet')
+                        ->formatStateUsing(fn (string $state) => StreetViewCheck::RESULTS[$state] ?? $state)
+                        ->color(fn (?string $state) => self::resultColor($state)),
+                    TextEntry::make('streetViewCheck.checked_at')->label('Checked')->dateTime('j M Y, H:i')->placeholder('—'),
+                    TextEntry::make('streetViewLink')->label('See for yourself')
+                        ->state('Open this view in Street View')
+                        ->url(fn (Camera $record) => $record->streetViewUrl())->openUrlInNewTab(),
+                    TextEntry::make('streetViewCheck.note')->label('Where to look')->placeholder('—')->columnSpanFull(),
+                ]),
         ]);
+    }
+
+    private static function resultColor(?string $result): string
+    {
+        return match ($result) {
+            'camera_seen' => 'success',
+            'pole_cut', 'no_camera' => 'danger',
+            'unclear' => 'warning',
+            default => 'gray',
+        };
     }
 
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('streetViewCheck'))
             ->defaultSort('id', 'desc')
             ->columns([
                 TextColumn::make('id')->sortable()->searchable(),
@@ -63,6 +93,13 @@ class CameraResource extends Resource
                         CameraStatus::Removed => 'gray',
                         default => 'info',
                     }),
+                TextColumn::make('streetViewCheck.result')->label('Street View check')->badge()->placeholder('Not checked')
+                    ->formatStateUsing(fn (string $state) => StreetViewCheck::RESULTS[$state] ?? $state)
+                    ->color(fn (?string $state) => self::resultColor($state))
+                    ->description(fn (Camera $record) => $record->streetViewCheck?->note)
+                    ->url(fn (Camera $record) => $record->streetViewCheck?->result ? $record->streetViewUrl() : null)
+                    ->openUrlInNewTab(),
+                TextColumn::make('streetViewCheck.checked_at')->label('Checked')->date('j M Y')->sortable()->placeholder('—'),
                 TextColumn::make('raw_status')->label('Reported as')->placeholder('—')->toggleable(),
                 TextColumn::make('zone_code')->label('Zone')->placeholder('—')->sortable(),
                 TextColumn::make('borough')->searchable()->sortable()->placeholder('—'),
@@ -74,6 +111,13 @@ class CameraResource extends Resource
             ->filters([
                 SelectFilter::make('status')
                     ->options(collect(CameraStatus::cases())->mapWithKeys(fn (CameraStatus $s) => [$s->value => $s->label()])),
+                SelectFilter::make('street_view')->label('Street View check')
+                    ->options(StreetViewCheck::RESULTS + ['none' => 'Not checked yet'])
+                    ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                        null, '' => $query,
+                        'none' => $query->whereDoesntHave('streetViewCheck', fn (Builder $q) => $q->whereNotNull('result')),
+                        default => $query->whereHas('streetViewCheck', fn (Builder $q) => $q->where('result', $data['value'])),
+                    }),
                 SelectFilter::make('zone_code')->label('Zone')
                     ->options(['exp' => 'exp', 'exb' => 'exb', 'inn' => 'inn', 'inb' => 'inb', 'cen' => 'cen', 'lez' => 'lez']),
                 SelectFilter::make('source')->options([Camera::SOURCE_JULIEMAPS => 'Juliemaps', Camera::SOURCE_COMMUNITY => 'Community']),

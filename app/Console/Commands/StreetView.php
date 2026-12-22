@@ -185,8 +185,17 @@ class StreetView extends Command
     private function record(): int
     {
         $results = json_decode((string) @file_get_contents((string) $this->argument('file')), true);
-        if (! is_array($results) || array_diff($results, array_keys(StreetViewCheck::RESULTS))) {
-            $this->error('Give a JSON file of camera ID => '.implode(', ', array_keys(StreetViewCheck::RESULTS)).'.');
+        $notes = [];
+        foreach (is_array($results) ? $results : [] as $cameraId => $entry) {
+            if (is_array($entry)) {
+                $results[$cameraId] = $entry['result'] ?? '';
+                $notes[$cameraId] = $entry['note'] ?? null;
+            }
+        }
+        if (! is_array($results) || array_filter($results, fn ($r) => ! is_string($r) || ! isset(StreetViewCheck::RESULTS[$r]))
+            || array_filter($notes, fn ($n) => $n !== null && (! is_string($n) || mb_strlen($n) > 255))) {
+            $this->error('Give a JSON file of camera ID => result, or camera ID => {"result", "note"}. Results: '
+                .implode(', ', array_keys(StreetViewCheck::RESULTS)).'. Notes are up to 255 characters.');
 
             return self::FAILURE;
         }
@@ -207,7 +216,7 @@ class StreetView extends Command
 
                 continue;
             }
-            $check->update(['result' => $result, 'checked_pano_id' => $check->pano_id, 'checked_at' => now()]);
+            $check->update(['result' => $result, 'checked_pano_id' => $check->pano_id, 'note' => $notes[$cameraId] ?? null, 'checked_at' => now()]);
             File::delete([$this->imagePath((int) $cameraId), $this->largePath((int) $cameraId)]);
             $recorded++;
         }
