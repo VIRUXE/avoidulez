@@ -12,7 +12,7 @@
             @if ($near)
                 These are the {{ $cameras->count() }} nearest to you.
             @else
-                The ones seen longest ago come first.
+                The ones with a newer Street View picture come first, then the ones seen longest ago.
             @endif
             Look at each one, on the street or in Street View, and say what you find. Every report is checked before the map changes.
         </p>
@@ -50,6 +50,12 @@
                             <dt class="govuk-summary-list__key">Last seen</dt>
                             <dd class="govuk-summary-list__value">{{ $camera->last_observed_at?->format('j F Y') ?? 'Not known' }}</dd>
                         </div>
+                        @if ($camera->streetViewCheck?->checked_at)
+                            <div class="govuk-summary-list__row">
+                                <dt class="govuk-summary-list__key">Street View check</dt>
+                                <dd class="govuk-summary-list__value">{{ $camera->streetViewCheck->resultLabel() }}, checked {{ $camera->streetViewCheck->checked_at->format('j F Y') }}</dd>
+                            </div>
+                        @endif
                     </dl>
 
                     <form method="post" action="{{ route('recheck.store', $camera) }}" data-recheck-form novalidate>

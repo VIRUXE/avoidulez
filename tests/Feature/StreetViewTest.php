@@ -1,0 +1,217 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\CameraStatus;
+use App\Models\Camera;
+use App\Models\StreetViewCheck;
+use App\Models\User;
+use App\Services\StreetView\StreetViewBudget;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use Tests\TestCase;
+
+class StreetViewTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.street_view' => ['key' => 'test-key', 'monthly_images' => 5000]]);
+        Http::preventStrayRequests();
+        $this->app->useStoragePath(sys_get_temp_dir().'/street-view-test-'.getmypid());
+    }
+
+    protected function tearDown(): void
+    {
+        File::deleteDirectory(sys_get_temp_dir().'/street-view-test-'.getmypid());
+        parent::tearDown();
+    }
+
+    private function check(Camera $camera, array $values = []): StreetViewCheck
+    {
+        return StreetViewCheck::create($values + [
+            'camera_id' => $camera->id, 'pano_id' => 'PANO', 'heading' => 90, 'newer_image' => true, 'looked_up_at' => now(),
+        ]);
+    }
+
+    private function metadata(string $date, string $copyright = '© Google'): array
+    {
+        // About 15 metres south of the camera at 51.5, -0.12, so the view faces north.
+        return ['status' => 'OK', 'pano_id' => 'P1', 'date' => $date, 'copyright' => $copyright, 'location' => ['lat' => 51.499865, 'lng' => -0.12]];
+    }
+
+    public function test_lookup_saves_a_link_facing_the_camera_and_uses_no_images(): void
+    {
+        Http::fake(['*/streetview/metadata*' => Http::response($this->metadata('2025-05'))]);
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.12, 'last_observed_at' => '2024-03-28']);
+        $removed = Camera::factory()->create(['status' => CameraStatus::Removed]);
+
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+
+        $check = StreetViewCheck::sole();
+        $this->assertSame([$camera->id, 'P1', 0, true], [$check->camera_id, $check->pano_id, $check->heading, $check->newer_image]);
+        $this->assertStringEndsWith('viewpoint=51.5,-0.12&pano=P1&heading=0', $camera->refresh()->streetViewUrl());
+        $this->assertSame(0, app(StreetViewBudget::class)->used());
+
+        // A second run has nothing left to ask.
+        $sent = count(Http::recorded());
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertCount($sent, Http::recorded());
+    }
+
+    public function test_a_picture_from_the_same_month_is_not_newer(): void
+    {
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.12, 'last_observed_at' => '2024-03-28']);
+        Http::fake(['*' => Http::response($this->metadata('2024-03'))]);
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertFalse($camera->streetViewCheck->newer_image);
+    }
+
+    public function test_public_uploads_are_ignored(): void
+    {
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.12]);
+        Http::fake(['*' => Http::response($this->metadata('2026-01', '© Somebody'))]);
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertNull($camera->streetViewCheck->pano_id);
+        $this->assertFalse($camera->streetViewCheck->newer_image);
+    }
+
+    public function test_a_refused_lookup_stops_and_saves_nothing(): void
+    {
+        Camera::factory()->create();
+        Http::fake(['*' => Http::response(['status' => 'REQUEST_DENIED'])]);
+
+        $this->artisan('cameras:street-view lookup')->expectsOutputToContain('REQUEST_DENIED')->assertFailed();
+        $this->assertSame(0, StreetViewCheck::count());
+    }
+
+    public function test_a_passing_error_is_retried(): void
+    {
+        Sleep::fake();
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.12]);
+        $calls = 0;
+        Http::fake(function () use (&$calls) {
+            return Http::response(++$calls <= 9 ? ['status' => 'UNKNOWN_ERROR'] : $this->metadata('2025-05'));
+        });
+
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertSame('P1', $camera->streetViewCheck->pano_id);
+        Sleep::assertSleptTimes(1);
+    }
+
+    public function test_one_broken_spot_does_not_stop_the_lookup(): void
+    {
+        Sleep::fake();
+        $camera = Camera::factory()->create(['lat' => 51.5, 'lng' => -0.12]);
+        Http::fake(fn ($request) => Http::response(
+            str_contains(urldecode($request->url()), 'location=51.500144,-0.120000') ? ['status' => 'UNKNOWN_ERROR'] : $this->metadata('2025-05'),
+        ));
+
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertSame('P1', $camera->streetViewCheck->pano_id);
+        Sleep::assertNeverSlept();
+    }
+
+    public function test_images_stop_at_the_monthly_limit_and_start_again_next_month(): void
+    {
+        config(['services.street_view.monthly_images' => 2]);
+        $this->travelTo('2026-12-22 12:00:00');
+        Http::fake(['*' => Http::response('jpeg')]);
+        Camera::factory()->count(3)->create()->each(fn ($camera) => $this->check($camera));
+
+        $this->artisan('cameras:street-view images')->expectsOutputToContain('limit is used up')->assertSuccessful();
+        Http::assertSentCount(2);
+        $this->artisan('cameras:street-view images')->assertSuccessful();
+        Http::assertSentCount(2);
+
+        $this->travelTo('2027-01-02 12:00:00');
+        $this->artisan('cameras:street-view images')->assertSuccessful();
+        Http::assertSentCount(3);
+        $this->assertSame([2, 1], DB::table('street_view_usage')->orderBy('month')->pluck('images')->map(fn ($n) => (int) $n)->all());
+    }
+
+    public function test_images_start_with_cameras_of_unknown_state(): void
+    {
+        Http::fake(['*' => Http::response('jpeg')]);
+        $this->check(Camera::factory()->create(['status' => CameraStatus::Live]));
+        $unknown = Camera::factory()->create(['status' => CameraStatus::Unknown]);
+        $this->check($unknown);
+
+        $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
+        $this->assertFileExists(storage_path("app/private/street-view/{$unknown->id}.jpg"));
+    }
+
+    public function test_the_month_follows_pacific_time(): void
+    {
+        $this->travelTo('2027-01-01 05:00:00');
+        $this->assertSame('2026-12', app(StreetViewBudget::class)->month());
+    }
+
+    public function test_recording_keeps_the_result_and_date_and_deletes_the_picture(): void
+    {
+        $this->travelTo('2026-12-22 12:00:00');
+        Http::fake(['*' => Http::response('jpeg')]);
+        $camera = Camera::factory()->create(['status' => CameraStatus::Unknown]);
+        $this->check($camera);
+        $this->artisan('cameras:street-view images')->assertSuccessful();
+        $image = storage_path("app/private/street-view/{$camera->id}.jpg");
+        $this->assertFileExists($image);
+
+        $file = storage_path('results.json');
+        file_put_contents($file, json_encode([$camera->id => 'camera_seen']));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertSuccessful();
+
+        $this->assertFileDoesNotExist($image);
+        $this->assertSame('camera_seen', $camera->streetViewCheck->result);
+        $this->assertSame(CameraStatus::Unknown, $camera->refresh()->status);
+        $this->actingAs(User::factory()->create())->get(route('recheck.index'))
+            ->assertSee('Camera visible, checked 22 December 2026');
+
+        file_put_contents($file, json_encode([$camera->id => 'live']));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
+    }
+
+    public function test_recheck_puts_unsettled_cameras_with_a_newer_picture_first(): void
+    {
+        $oldest = Camera::factory()->create(['last_observed_at' => '2023-01-01']);
+        $seen = Camera::factory()->create(['last_observed_at' => '2023-06-01']);
+        $newer = Camera::factory()->create(['last_observed_at' => '2024-01-01']);
+        $this->check($seen, ['result' => 'camera_seen', 'checked_pano_id' => 'PANO', 'checked_at' => now()]);
+        $this->check($newer);
+
+        $this->actingAs(User::factory()->create())->get(route('recheck.index'))
+            ->assertSeeInOrder(["Camera #{$newer->id}", "Camera #{$oldest->id}", "Camera #{$seen->id}"]);
+    }
+
+    public function test_a_checked_camera_is_due_again_when_there_is_another_picture(): void
+    {
+        Http::fake(['*' => Http::response('jpeg')]);
+        $check = $this->check(Camera::factory()->create(), ['result' => 'camera_seen', 'checked_pano_id' => 'PANO', 'checked_at' => now()]);
+
+        $this->artisan('cameras:street-view images')->assertSuccessful();
+        Http::assertNothingSent();
+
+        $check->update(['pano_id' => 'NEWER']);
+        $this->artisan('cameras:street-view images')->assertSuccessful();
+        Http::assertSentCount(1);
+    }
+
+    public function test_no_setting_can_pass_the_free_allowance(): void
+    {
+        config(['services.street_view.monthly_images' => 50000]);
+        $this->assertSame(9000, app(StreetViewBudget::class)->remaining());
+    }
+
+    public function test_nothing_is_requested_without_a_key(): void
+    {
+        config(['services.street_view.key' => null]);
+        Http::fake();
+        $this->artisan('cameras:street-view images')->assertFailed();
+        Http::assertNothingSent();
+    }
+}

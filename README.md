@@ -83,6 +83,26 @@ php artisan cameras:import data/raw/london-ulez.kml data/raw/bromley-croydon.kml
 the scheduler runs it every day at 04:00 UTC. The URLs and files it uses are
 listed in `config/cameras.php` (`sources`).
 
+### Checking cameras in Street View
+
+`php artisan cameras:street-view` keeps its progress in the database, so each
+run carries on from the last. It needs `GOOGLE_STREET_VIEW_KEY` in `.env`.
+
+```bash
+php artisan cameras:street-view status           # progress and images left this month
+php artisan cameras:street-view lookup           # free: find a Street View link for every camera
+php artisan cameras:street-view images --limit=50   # fetch pictures to look at (counts towards the limit)
+php artisan cameras:street-view record results.json # save what they showed, delete the pictures
+```
+
+`results.json` maps camera IDs to `camera_seen`, `no_camera` or `unclear`, like
+`{"84": "camera_seen"}`. Results and check dates show on the re-check page; they
+never change a camera's status. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
+(5,000 by default) and start again the next month. The Google Cloud
+project also has its own limit of 200 images a day; past it Google answers HTTP 403,
+and the run can carry on the next day. Google's terms restrict
+storing Street View images and building datasets from them.
+
 ### Signing in
 
 In local development (`APP_ENV=local` and `ALLOW_TEST_SIGN_IN=true` in `.env`) the sign-in page has "Sign in as test

@@ -41,6 +41,13 @@ return [
         'redirect' => '/auth/google/callback',
     ],
 
+    // Street View Static API. Lookups are free; images are free up to 10,000 a
+    // month across the billing account, so the limit here stays well below that.
+    'street_view' => [
+        'key' => env('GOOGLE_STREET_VIEW_KEY'),
+        'monthly_images' => (int) env('GOOGLE_STREET_VIEW_MONTHLY_IMAGES', 5000),
+    ],
+
     'facebook' => [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),

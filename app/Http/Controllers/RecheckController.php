@@ -32,7 +32,12 @@ class RecheckController extends Controller
 
     public function index(Request $request): View
     {
+        // Where Street View has a newer picture nobody has judged yet, a look is most likely to settle it.
         $cameras = $this->open($request)
+            ->withExists(['streetViewCheck as newer_picture' => fn (Builder $q) => $q
+                ->where('newer_image', true)
+                ->where(fn (Builder $q) => $q->due()->orWhere('result', '!=', 'camera_seen'))])
+            ->orderByDesc('newer_picture')
             ->orderByRaw('last_observed_at is null desc')
             ->orderBy('last_observed_at')
             ->orderBy('id')
@@ -94,7 +99,7 @@ class RecheckController extends Controller
     /** Cameras on the public map that this person has no report waiting on. */
     private function open(Request $request): Builder
     {
-        return Camera::forPlanner()->whereDoesntHave('submissions', fn (Builder $q) => $q
+        return Camera::forPlanner()->with('streetViewCheck')->whereDoesntHave('submissions', fn (Builder $q) => $q
             ->where('user_id', $request->user()->id)
             ->where('state', CameraSubmission::PENDING));
     }
