@@ -105,11 +105,11 @@ views of the full circle for cameras recorded `unclear` or `no_camera`. Record t
 `--enlarged --around`, adding `"turn": -45` (or -135, -90, 45, 90, 135, 180) when the camera is in that
 view, so links open facing it.
 
-`results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, like
-`{"84": "camera_seen"}`, or to a result with a note on where to look:
-`{"84": {"result": "camera_seen", "note": "on the arm left of the light"}}`. Results and
-check dates show on the re-check page, and with the note on each camera in the admin
-panel; they never change a camera's status. With `GOOGLE_MAPS_EMBED_KEY` (Maps Embed API, free,
+`results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, with
+a note on where to look: `{"84": {"result": "camera_seen", "note": "on the arm left of the light"}}`.
+The note is optional only for `unclear`. Results and check dates show on the re-check
+page. The admin panel gives every camera's current state in words, note included, and says
+when it disagrees with the map. Checks never change a camera's status. With `GOOGLE_MAPS_EMBED_KEY` (Maps Embed API, free,
 restricted to this site) the admin edit page also shows Google's viewer at that angle. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
 (5,000 by default) and start again the next month. The Google Cloud
 project also has its own limit of 1,000 images a day; past it Google answers HTTP 403,

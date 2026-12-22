@@ -64,13 +64,13 @@ class AdminPanelTest extends TestCase
         }
 
         Livewire::test(ListCameras::class)
-            ->assertSee('Camera visible')->assertSee('dark camera on arm left of the traffic light')->assertSee('22 Dec 2026')->assertSee('PANO'.$seen->id)
+            ->assertSee('Camera visible')->assertSee('Dark camera on arm left of the traffic light')->assertSee('22 Dec 2026')->assertSee('PANO'.$seen->id)
             ->filterTable('street_view', 'camera_seen')->assertCanSeeTableRecords([$seen])->assertCanNotSeeTableRecords([$unclear, $new])
             ->filterTable('street_view', 'none')->assertCanSeeTableRecords([$new])->assertCanNotSeeTableRecords([$seen, $unclear])
             ->removeTableFilters()->sortTable('streetViewCheck.checked_at')->assertCanSeeTableRecords([$seen, $unclear, $new]);
 
         Livewire::test(EditCamera::class, ['record' => $seen->id])
-            ->assertSee('Camera visible')->assertSee('dark camera on arm left of the traffic light')->assertSee('PANO'.$seen->id)
+            ->assertSee('Camera visible')->assertSee('Dark camera on arm left of the traffic light')->assertSee('PANO'.$seen->id)
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame('camera_seen', $seen->streetViewCheck()->value('result'));
         Livewire::test(EditCamera::class, ['record' => $new->id])->assertSee('Not checked yet');

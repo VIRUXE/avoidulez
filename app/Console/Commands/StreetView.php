@@ -257,6 +257,13 @@ class StreetView extends Command
             return self::FAILURE;
         }
 
+        $bare = array_keys(array_filter($results, fn ($result, $id) => $result !== 'unclear' && blank($notes[$id] ?? null), ARRAY_FILTER_USE_BOTH));
+        if ($bare) {
+            $this->error('Nothing recorded. Add a note on where to look for cameras '.implode(', ', $bare).'.');
+
+            return self::FAILURE;
+        }
+
         $small = array_keys(array_intersect($results, self::NEEDS_ENLARGED));
         if ($small && ! $this->option('enlarged')) {
             $this->error('Nothing recorded. Look at the enlarged views in '.$this->imageDir().'/large of cameras '

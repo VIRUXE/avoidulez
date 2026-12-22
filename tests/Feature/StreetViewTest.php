@@ -165,7 +165,7 @@ class StreetViewTest extends TestCase
 
         $file = storage_path('results.json');
         foreach (['unclear', 'pole_cut', 'no_camera'] as $result) {
-            file_put_contents($file, json_encode([$camera->id => $result]));
+            file_put_contents($file, json_encode([$camera->id => ['result' => $result, 'note' => 'by the gate']]));
             $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])
                 ->expectsOutputToContain('Nothing recorded')->assertFailed();
             $this->assertNull($camera->streetViewCheck()->first()->result);
@@ -205,9 +205,9 @@ class StreetViewTest extends TestCase
         $this->assertSame(7, app(StreetViewBudget::class)->used());
 
         $file = tempnam(sys_get_temp_dir(), 'sv');
-        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'turn' => 30]]));
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left', 'turn' => 30]]));
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--around' => true])->assertFailed();
-        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'turn' => -90]]));
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left', 'turn' => -90]]));
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--around' => true])->assertSuccessful();
         $this->assertSame(300, $check->refresh()->heading);
         $this->assertFileDoesNotExist($around);
@@ -258,7 +258,7 @@ class StreetViewTest extends TestCase
         $this->assertFileExists($image);
 
         $file = storage_path('results.json');
-        file_put_contents($file, json_encode([$camera->id => 'camera_seen']));
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left']]));
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertSuccessful();
 
         $this->assertFileDoesNotExist($image);
@@ -285,12 +285,34 @@ class StreetViewTest extends TestCase
             file_put_contents($file, json_encode([$camera->id => $bad]));
             $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
         }
+        file_put_contents($file, json_encode([$camera->id => 'camera_seen']));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->expectsOutputToContain('Add a note')->assertFailed();
         // The note belongs to one result, so a new result without one clears it. The doubtful check still applies.
         file_put_contents($file, json_encode([$camera->id => ['result' => 'unclear']]));
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true])->assertSuccessful();
         $this->assertDatabaseHas('street_view_checks', ['camera_id' => $camera->id, 'result' => 'unclear', 'note' => null]);
         unlink($file);
+    }
+
+    public function test_every_camera_can_say_its_current_state(): void
+    {
+        $camera = Camera::factory()->create(['status' => CameraStatus::Destroyed]);
+        $this->assertStringContainsString('no picture newer', $camera->streetViewState());
+
+        $check = $this->check($camera);
+        $state = fn () => $camera->refresh()->streetViewState();
+        $this->assertStringContainsString('Not looked at yet', $state());
+        $check->update(['result' => 'camera_seen', 'note' => 'left of the light']);
+        $this->assertSame('A camera is there. Our map says Destroyed, so this needs a decision. Left of the light.', $state());
+        $check->update(['result' => 'pole_cut', 'note' => null]);
+        $this->assertSame('The pole has been cut down.', $state());
+        $camera->update(['status' => CameraStatus::Live]);
+        $this->assertSame('The pole has been cut down. Our map still says Live.', $state());
+        $check->update(['result' => 'unclear']);
+        $this->assertStringContainsString('still to be looked at', $state());
+        $check->update(['looked_around' => true]);
+        $this->assertStringContainsString('all the way round', $state());
     }
 
     public function test_recheck_puts_unsettled_cameras_with_a_newer_picture_first(): void

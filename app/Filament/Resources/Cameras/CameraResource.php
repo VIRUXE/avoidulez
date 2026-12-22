@@ -63,7 +63,8 @@ class CameraResource extends Resource
                     TextEntry::make('streetViewLink')->label('See for yourself')
                         ->state('Open this view in Street View')
                         ->url(fn (Camera $record) => $record->streetViewUrl())->openUrlInNewTab(),
-                    TextEntry::make('streetViewCheck.note')->label('Where to look')->placeholder('—')->columnSpanFull(),
+                    TextEntry::make('streetViewState')->label('Current state')
+                        ->state(fn (Camera $record) => $record->streetViewState())->columnSpanFull(),
                     ViewEntry::make('streetViewViewer')->hiddenLabel()->view('filament.street-view')->columnSpanFull(),
                 ]),
         ]);
@@ -98,9 +99,10 @@ class CameraResource extends Resource
                 TextColumn::make('streetViewCheck.result')->label('Street View check')->badge()->placeholder('Not checked')
                     ->formatStateUsing(fn (string $state) => StreetViewCheck::RESULTS[$state] ?? $state)
                     ->color(fn (?string $state) => self::resultColor($state))
-                    ->description(fn (Camera $record) => $record->streetViewCheck?->note)
                     ->url(fn (Camera $record) => $record->streetViewCheck?->result ? $record->streetViewUrl() : null)
                     ->openUrlInNewTab(),
+                TextColumn::make('streetViewState')->label('Current state')->wrap()->size('sm')
+                    ->state(fn (Camera $record) => $record->streetViewState()),
                 TextColumn::make('streetViewCheck.checked_at')->label('Checked')->date('j M Y')->sortable()->placeholder('—'),
                 TextColumn::make('raw_status')->label('Reported as')->placeholder('—')->toggleable(),
                 TextColumn::make('zone_code')->label('Zone')->placeholder('—')->sortable(),
