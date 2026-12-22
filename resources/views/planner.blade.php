@@ -37,20 +37,20 @@ $graph = [
         <h1 class="govuk-heading-l">Plan a route that avoids ULEZ cameras</h1>
 
         <ol class="govuk-list govuk-list--number">
-            <li>Enter where you are starting and where you are going. If either is outside Greater London, we pick the best road in.</li>
-            <li>We plan a route past none of the cameras on our list, or the fewest if there is no other way.</li>
-            <li>Follow the route on the map and the directions below it. Check it as you go, because cameras nobody has reported are not avoided.</li>
+            <li>Type where you are starting from and where you are going. A postcode works best. If a list of places appears, choose the right one.</li>
+            <li>Press “Plan route”. We look for a way that passes none of the cameras we know about. If there is no such way, we show you the one that passes the fewest.</li>
+            <li>Look at the route on the map, and the directions, before you set off. This is not a satnav. It will not talk to you or follow you as you drive.</li>
         </ol>
 
         <div class="govuk-inset-text">
-            Best for local trips. Camera locations come from community maps, some dating from 2023–24, and from reports on this site, so a camera nobody has reported is not avoided.
-            <a class="govuk-link" href="{{ route('submissions.create') }}">Report a camera</a>
+            <p class="govuk-body"><strong>You may still have to pay.</strong> If your vehicle does not meet the ULEZ rules, the charge is due even if no camera sees you. <a class="govuk-link" href="https://tfl.gov.uk/modes/driving/check-your-vehicle/" rel="noopener">Check your number plate on the TfL website</a>.</p>
+            <p class="govuk-body">We can only avoid cameras we know about, and there may be others. <a class="govuk-link" href="{{ route('changes') }}">See what has changed on the map</a> or <a class="govuk-link" href="{{ route('submissions.create') }}">tell us about a camera</a>.</p>
         </div>
 
         <noscript>
             <div class="govuk-warning-text">
                 <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
-                <strong class="govuk-warning-text__text">The route planner needs JavaScript turned on.</strong>
+                <strong class="govuk-warning-text__text">The route planner cannot work because JavaScript is turned off in your browser. Turn it on in your browser’s settings, or try another device.</strong>
             </div>
         </noscript>
 
@@ -60,7 +60,7 @@ $graph = [
             @foreach (['from' => 'From', 'to' => 'To'] as $field => $label)
                 <div class="govuk-form-group app-place" data-place="{{ $field }}">
                     <label class="govuk-label govuk-label--s" for="{{ $field }}">{{ $label }}</label>
-                    <div class="govuk-hint" id="{{ $field }}-hint">Postcode, street or place. Outside London is fine. Or select this box, then click the map.</div>
+                    <div class="govuk-hint" id="{{ $field }}-hint">A postcode, street or place. You can also press this box, then press the spot on the map.</div>
                     <p class="govuk-error-message" id="{{ $field }}-error" hidden></p>
                     <input class="govuk-input" id="{{ $field }}" name="{{ $field }}" type="text" spellcheck="false"
                            aria-describedby="{{ $field }}-hint" role="combobox" aria-expanded="false" aria-autocomplete="list"
@@ -76,8 +76,8 @@ $graph = [
                 <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
                     <div class="govuk-checkboxes__item">
                         <input class="govuk-checkboxes__input" id="allow-disabled" name="allow-disabled" type="checkbox" aria-describedby="allow-disabled-hint">
-                        <label class="govuk-label govuk-checkboxes__label" for="allow-disabled">Allow routes past cameras reported disabled</label>
-                        <div id="allow-disabled-hint" class="govuk-hint govuk-checkboxes__hint">Cameras reported as destroyed or covered in 2023–24. Many have been repaired since, so leave this off unless you know the camera is still out.</div>
+                        <label class="govuk-label govuk-checkboxes__label" for="allow-disabled">Allow routes past broken or covered cameras</label>
+                        <div id="allow-disabled-hint" class="govuk-hint govuk-checkboxes__hint">Leave this unticked if you are not sure. These cameras were broken or covered when last reported, but many have been repaired since.</div>
                     </div>
                 </div>
             </div>
@@ -93,10 +93,10 @@ $graph = [
     <div class="app-planner__map">
         <div id="map" class="app-map" role="application" aria-label="Map of London showing known ULEZ cameras"></div>
         <ul class="app-legend govuk-body-s">
-            <li><span class="app-dot app-dot--avoid"></span> Camera the route avoids</li>
-            <li><span class="app-dot app-dot--disabled"></span> Camera reported disabled</li>
-            <li><span class="app-swatch app-swatch--zone"></span> Greater London boundary. Routes are planned inside it</li>
-            <li><span class="app-swatch app-swatch--approach"></span> Your way to or from the entry point (E), not planned</li>
+            <li><span class="app-dot app-dot--avoid"></span> Camera we plan around</li>
+            <li><span class="app-dot app-dot--disabled"></span> Camera last reported broken or covered</li>
+            <li><span class="app-swatch app-swatch--zone"></span> Edge of Greater London. We only plan roads inside it</li>
+            <li><span class="app-swatch app-swatch--approach"></span> The part outside London, which you plan yourself. E is where it meets our route</li>
         </ul>
     </div>
 </div>

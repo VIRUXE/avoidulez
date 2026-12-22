@@ -70,7 +70,7 @@ test('disabled cameras on the route bring a caution with what was reported and w
         cam(23, { status: 'destroyed', raw_status: null }),
     ] }));
 
-    assert.match(out, /Take care: this route passes 3 cameras reported disabled\. They may have been repaired since\./);
+    assert.match(out, /Take care: this route passes 3 cameras last reported broken or covered\. They may have been repaired since\./);
     assert.match(out, /Camera 21: Broken or missing, last reported on 2024-03-04/);
     assert.match(out, /Camera 22: Covered up, last reported on 2023-11-13/);
     assert.match(out, /Camera 23: Broken or missing, last reported on 2024-03-04/);
@@ -78,12 +78,12 @@ test('disabled cameras on the route bring a caution with what was reported and w
 });
 
 test('one disabled camera is singular', () => {
-    assert.match(html(result({ disabledPassed: [cam(21, { status: 'destroyed' })] })), /passes 1 camera reported disabled\. It may have been repaired since\./);
+    assert.match(html(result({ disabledPassed: [cam(21, { status: 'destroyed' })] })), /passes 1 camera last reported broken or covered\. It may have been repaired since\./);
 });
 
 test('start and end beside a camera are called out', () => {
-    assert.match(html(result({ startOnCamera: true })), /Your start point is next to a known camera/);
-    assert.match(html(result({ endOnCamera: true })), /Your destination is next to a known camera/);
+    assert.match(html(result({ startOnCamera: true })), /Your starting place is next to a known camera/);
+    assert.match(html(result({ endOnCamera: true })), /The place you are going to is next to a known camera/);
     assert.doesNotMatch(html(result()), /next to a known camera/);
 });
 
@@ -139,7 +139,7 @@ test('an unknown error code still says something useful', () => {
 
 test('every result says the charge is still owed', () => {
     for (const r of [result(), result({ camerasPassed: [cam(1)] }), result({ disabledPassed: [cam(2, { status: 'destroyed' })] })]) {
-        assert.match(renderResult(r, { formatDate, aboutUrl: '/avoidulez/about' }), /The ULEZ charge is still owed for a vehicle that does not meet the standard, whether or not a camera sees it\./);
+        assert.match(renderResult(r, { formatDate, aboutUrl: '/avoidulez/about' }), /If your vehicle does not meet the ULEZ rules, you still have to pay the charge, whether or not a camera sees you\./);
     }
     assert.match(renderResult(result(), { formatDate, aboutUrl: '/avoidulez/about' }), /href="\/avoidulez\/about"/);
 });

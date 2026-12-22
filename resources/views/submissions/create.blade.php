@@ -5,7 +5,7 @@
 <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
         <h1 class="govuk-heading-l">Report a camera</h1>
-        <p class="govuk-body">Use this for a camera that is not on the map yet. To change one that is, open it on the <a class="govuk-link" href="{{ route('planner') }}">map</a> and choose “Suggest an update”.</p>
+        <p class="govuk-body">Use this for a camera that is not on the map yet. If it is already there but something has changed, press it on the <a class="govuk-link" href="{{ route('planner') }}">map</a> and choose “Tell us it has changed”.</p>
         @include('submissions._banned')
 
         <form method="post" action="{{ route('submissions.store') }}" novalidate>

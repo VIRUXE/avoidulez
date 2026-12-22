@@ -17,7 +17,7 @@ if (nearForm && 'geolocation' in navigator) {
                 nearForm.submit();
             },
             () => {
-                problem.textContent = 'Your location is not available. Allow it in your browser and try again.';
+                problem.textContent = 'We could not find where you are. Your browser may ask to share your location: choose “Allow”, then try again.';
                 problem.hidden = false;
             },
             { enableHighAccuracy: true, timeout: 15000 },
@@ -36,7 +36,7 @@ for (const form of document.querySelectorAll('[data-recheck-form]')) {
         buttons.forEach((button) => { button.disabled = true; });
         error.hidden = true;
 
-        let message = 'The report could not be sent. Check your connection and try again.';
+        let message = 'The report could not be sent. Check you are connected to the internet, then try again.';
         try {
             const response = await fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } });
             const answer = await response.json().catch(() => ({}));

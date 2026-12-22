@@ -45,7 +45,7 @@ class RecheckCamerasTest extends TestCase
 
         $this->actingAs(User::factory()->create())->get(route('submissions.edit', $camera))
             ->assertSee('map_action=pano&amp;viewpoint=51.5,-0.12', false)
-            ->assertSee('Open in Street View');
+            ->assertSee('See the street on Google');
     }
 
     public function test_the_list_starts_with_the_cameras_seen_longest_ago(): void

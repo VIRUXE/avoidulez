@@ -242,7 +242,7 @@ document.getElementById('use-location').addEventListener('click', () => {
         },
         () => {
             fields.from.error.hidden = false;
-            fields.from.error.textContent = 'We could not get your location. Type a place or click the map.';
+            fields.from.error.textContent = 'We could not find where you are. Type your postcode instead.';
         },
         { enableHighAccuracy: true, timeout: 10000 },
     );
