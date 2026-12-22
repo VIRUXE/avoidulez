@@ -135,15 +135,33 @@ class StreetViewTest extends TestCase
         $this->assertSame([2, 1], DB::table('street_view_usage')->orderBy('month')->pluck('images')->map(fn ($n) => (int) $n)->all());
     }
 
-    public function test_images_start_with_cameras_of_unknown_state(): void
+    public function test_images_start_with_the_states_a_newer_picture_can_contradict(): void
     {
         Http::fake(['*' => Http::response('jpeg')]);
-        $this->check(Camera::factory()->create(['status' => CameraStatus::Live]));
-        $unknown = Camera::factory()->create(['status' => CameraStatus::Unknown]);
-        $this->check($unknown);
+        $ids = [];
+        foreach ([CameraStatus::Unknown, CameraStatus::Live, CameraStatus::Obscured, CameraStatus::Destroyed] as $status) {
+            $camera = Camera::factory()->create(['status' => $status]);
+            $this->check($camera);
+            $ids[] = $camera->id;
+        }
 
-        $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
-        $this->assertFileExists(storage_path("app/private/street-view/{$unknown->id}.jpg"));
+        foreach (array_reverse($ids) as $n => $id) {
+            $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
+            $this->assertFileExists(storage_path("app/private/street-view/{$id}.jpg"));
+            Http::assertSentCount($n + 1);
+        }
+    }
+
+    public function test_looking_around_starts_with_a_known_state(): void
+    {
+        Http::fake(['*' => Http::response($this->picture())]);
+        $done = ['result' => 'unclear', 'checked_pano_id' => 'PANO', 'checked_at' => now()];
+        $this->check(Camera::factory()->create(['status' => CameraStatus::Unknown]), $done);
+        $destroyed = Camera::factory()->create(['status' => CameraStatus::Destroyed]);
+        $this->check($destroyed, $done);
+
+        $this->artisan('cameras:street-view around --limit=1')->assertSuccessful();
+        $this->assertFileExists(storage_path("app/private/street-view/around/{$destroyed->id}_45.jpg"));
     }
 
     private function picture(): string

@@ -131,12 +131,8 @@ class StreetView extends Command
             ->with('camera:id,status')
             ->orderBy('camera_id')
             ->get()
-            // Second looks first, then cameras whose state is not known at all.
-            ->sortBy(fn (StreetViewCheck $check) => match (true) {
-                in_array($check->result, ['no_camera', 'unclear'], true) => 0,
-                $check->camera->status === CameraStatus::Unknown => 1,
-                default => 2,
-            })
+            // Second looks first, then the states a newer picture is most useful against.
+            ->sortBy(fn (StreetViewCheck $check) => in_array($check->result, ['no_camera', 'unclear'], true) ? 0 : $this->priority($check))
             ->reject(fn (StreetViewCheck $check) => is_file($this->imagePath($check->camera_id)))
             ->take((int) ($this->option('limit') ?? 50));
 
@@ -163,6 +159,17 @@ class StreetView extends Command
         return self::SUCCESS;
     }
 
+    /** A newer picture can contradict a known state, so those come before unknown ones. */
+    private function priority(StreetViewCheck $check): int
+    {
+        return match ($check->camera->status) {
+            CameraStatus::Destroyed => 1,
+            CameraStatus::Obscured => 2,
+            CameraStatus::Unknown => 4,
+            default => 3,
+        };
+    }
+
     /** Look the other ways at cameras the first view could not settle. */
     private function around(StreetViewBudget $budget): int
     {
@@ -170,8 +177,10 @@ class StreetView extends Command
 
         $checks = StreetViewCheck::toLookAround()
             ->whereHas('camera', fn ($q) => $q->forPlanner())
+            ->with('camera:id,status')
             ->orderBy('camera_id')
             ->get()
+            ->sortBy(fn (StreetViewCheck $check) => $this->priority($check))
             ->reject(fn (StreetViewCheck $check) => collect(self::TURNS)->every(fn ($turn) => is_file($this->aroundPath($check->camera_id, $turn))))
             ->take((int) ($this->option('limit') ?? 25));
 
