@@ -3,6 +3,7 @@
 namespace App\Services\Cameras;
 
 use App\Models\Camera;
+use App\Models\CameraChange;
 
 class CameraImporter
 {
@@ -49,6 +50,8 @@ class CameraImporter
         ];
 
         $existing = Camera::where('source', Camera::SOURCE_JULIEMAPS)->get()->keyBy('source_ref');
+        // Filling an empty list is not news; what changes in it afterwards is.
+        $firstImport = $existing->isEmpty();
 
         foreach ($best as $ref => $row) {
             if (! $row->parsed) {
@@ -83,18 +86,35 @@ class CameraImporter
             }
 
             if ($camera) {
+                $before = $camera->editableSnapshot();
                 $camera->fill($values);
                 if ($camera->isDirty()) {
                     $camera->save();
                     $counts['updated']++;
+                    if ($camera->editableSnapshot() != $before) {
+                        $this->record($camera, $before);
+                    }
                 }
             } else {
-                Camera::create($values + ['source' => Camera::SOURCE_JULIEMAPS, 'source_ref' => $ref]);
+                $camera = Camera::create($values + ['source' => Camera::SOURCE_JULIEMAPS, 'source_ref' => $ref]);
+                if (! $firstImport) {
+                    $this->record($camera, null);
+                }
                 $counts['created']++;
             }
         }
 
         return $counts;
+    }
+
+    /** No user: the change came from a community map, not from a person here. */
+    private function record(Camera $camera, ?array $before): void
+    {
+        CameraChange::create([
+            'camera_id' => $camera->id,
+            'before' => $before,
+            'after' => $camera->editableSnapshot(),
+        ]);
     }
 
     private function beats(ParsedCamera $a, ParsedCamera $b): bool

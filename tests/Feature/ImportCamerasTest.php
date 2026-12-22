@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\CameraStatus;
 use App\Models\Camera;
+use App\Models\CameraChange;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -55,6 +56,26 @@ class ImportCamerasTest extends TestCase
         Camera::where('source_ref', 1)->update(['status' => 'removed', 'locally_modified' => true]);
         $this->import()->expectsOutputToContain('skipped_modified: 1')->assertSuccessful();
         $this->assertSame(CameraStatus::Removed, Camera::where('source_ref', 1)->sole()->status);
+    }
+
+    public function test_later_imports_are_kept_in_the_history_but_the_first_is_not(): void
+    {
+        $this->import();
+        $this->assertSame(0, CameraChange::count());
+
+        Camera::where('source_ref', 1)->update(['status' => 'live']);
+        Camera::where('source_ref', 18)->delete();
+        // A new date alone is not a change to the camera.
+        Camera::where('source_ref', 118)->update(['last_observed_at' => '2020-01-01']);
+        $this->import();
+
+        $this->assertSame(2, CameraChange::count());
+        $changed = Camera::where('source_ref', 1)->sole()->history()->sole();
+        $this->assertSame(['live', 'obscured', null], [$changed->before['status'], $changed->after['status'], $changed->user_id]);
+        $this->assertNull(Camera::where('source_ref', 18)->sole()->history()->sole()->before);
+
+        $this->import();
+        $this->assertSame(2, CameraChange::count());
     }
 
     public function test_bad_rows_are_counted_not_fatal(): void
