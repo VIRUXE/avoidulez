@@ -96,6 +96,9 @@ php artisan cameras:street-view around --limit=25   # the rest of the circle for
 php artisan cameras:street-view record results.json --enlarged # save what they showed, delete the pictures
 ```
 
+`images` and `around` only fetch cameras whose Street View picture is newer than our
+record, and take those the map calls destroyed first, then obscured, live and unknown.
+
 Judge every picture from its enlarged view in `storage/app/private/street-view/large`:
 cameras are easily missed at normal size. Without `--enlarged`, `record` refuses
 `pole_cut`, `no_camera` and `unclear`.
@@ -109,10 +112,20 @@ view, so links open facing it.
 a note on where to look: `{"84": {"result": "camera_seen", "note": "on the arm left of the light"}}`.
 The note is optional only for `unclear`. Results and check dates show on the re-check
 page. The admin panel gives every camera's current state in words, note included, and says
-when it disagrees with the map. Checks never change a camera's status. With `GOOGLE_MAPS_EMBED_KEY` (Maps Embed API, free,
+when it disagrees with the map. Recording a check never changes a camera's status.
+Change it on the camera's edit page, which keeps a history, and only on clear evidence:
+
+| The newer picture shows | Set the status to |
+|---|---|
+| A camera standing where the map says destroyed | Live |
+| Clean lens glass where the map says obscured | Live |
+| A pole that has been cut down | Destroyed |
+| Anything less certain | Leave it as it is |
+
+A picture cannot show whether a camera is working. With `GOOGLE_MAPS_EMBED_KEY` (Maps Embed API, free,
 restricted to this site) the admin edit page also shows Google's viewer at that angle. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
-(5,000 by default) and start again the next month. The Google Cloud
-project also has its own limit of 1,000 images a day; past it Google answers HTTP 403,
+(5,000 by default, never more than 9,000) and start again the next month. The Google Cloud
+project can also have its own daily limit; past it Google answers HTTP 403,
 and the run can carry on the next day. Google's terms restrict
 storing Street View images and building datasets from them.
 
