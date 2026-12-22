@@ -58,7 +58,7 @@ class Camera extends Model
         return $query->where('status', '!=', CameraStatus::Removed->value);
     }
 
-    /** Google Maps opened in Street View at the camera. A link only: nothing of Google's is shown on this site. */
+    /** Google Maps opened in Street View at the camera. The public site only links to it. */
     public function streetViewUrl(): string
     {
         $url = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={$this->lat},{$this->lng}";
@@ -68,6 +68,25 @@ class Camera extends Model
         return $check?->pano_id
             ? $url.'&pano='.rawurlencode($check->pano_id)."&heading={$check->heading}"
             : $url;
+    }
+
+    /** The same view in Google's free embedded viewer, for the admin panel. Null without a key. */
+    public function streetViewEmbedUrl(): ?string
+    {
+        if (! $key = config('services.street_view.embed_key')) {
+            return null;
+        }
+        $check = $this->streetViewCheck;
+
+        // The angle and zoom of the pictures that were judged.
+        return 'https://www.google.com/maps/embed/v1/streetview?'.http_build_query(array_filter([
+            'key' => $key,
+            'pano' => $check?->pano_id,
+            'location' => "{$this->lat},{$this->lng}",
+            'heading' => $check?->pano_id ? $check->heading : null,
+            'pitch' => 10,
+            'fov' => 45,
+        ], fn ($value) => $value !== null));
     }
 
     /**

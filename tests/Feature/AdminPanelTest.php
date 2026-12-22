@@ -77,6 +77,22 @@ class AdminPanelTest extends TestCase
         $this->get('/admin/cameras/create')->assertOk()->assertDontSee('Street View check');
     }
 
+    public function test_the_edit_page_shows_street_view_when_there_is_a_key(): void
+    {
+        $this->admin();
+        $camera = Camera::factory()->create();
+        \App\Models\StreetViewCheck::create(['camera_id' => $camera->id, 'pano_id' => 'PANO1', 'heading' => 0, 'newer_image' => true, 'looked_up_at' => now()]);
+
+        config(['services.street_view.embed_key' => null]);
+        Livewire::test(EditCamera::class, ['record' => $camera->id])->assertOk()->assertDontSeeHtml('<iframe');
+
+        config(['services.street_view.embed_key' => 'EMBED']);
+        Livewire::test(EditCamera::class, ['record' => $camera->id])
+            ->assertSeeHtml('maps/embed/v1/streetview?key=EMBED&amp;pano=PANO1')->assertSeeHtml('heading=0');
+        $this->get('/recheck')->assertDontSee('EMBED');
+        $this->assertStringNotContainsString('pano=', Camera::factory()->create()->streetViewEmbedUrl());
+    }
+
     public function test_the_dashboard_shows_the_counts(): void
     {
         $this->admin();

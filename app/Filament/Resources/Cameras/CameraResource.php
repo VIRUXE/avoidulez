@@ -15,6 +15,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -63,6 +64,7 @@ class CameraResource extends Resource
                         ->state('Open this view in Street View')
                         ->url(fn (Camera $record) => $record->streetViewUrl())->openUrlInNewTab(),
                     TextEntry::make('streetViewCheck.note')->label('Where to look')->placeholder('—')->columnSpanFull(),
+                    ViewEntry::make('streetViewViewer')->hiddenLabel()->view('filament.street-view')->columnSpanFull(),
                 ]),
         ]);
     }

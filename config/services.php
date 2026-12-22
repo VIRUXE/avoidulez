@@ -45,6 +45,8 @@ return [
     // month across the billing account, so the limit here stays well below that.
     'street_view' => [
         'key' => env('GOOGLE_STREET_VIEW_KEY'),
+        // Maps Embed API, free without limit. Visible in the admin page, so it is restricted to this site.
+        'embed_key' => env('GOOGLE_MAPS_EMBED_KEY'),
         'monthly_images' => (int) env('GOOGLE_STREET_VIEW_MONTHLY_IMAGES', 5000),
     ],
 
