@@ -83,6 +83,10 @@ php artisan cameras:import data/raw/london-ulez.kml data/raw/bromley-croydon.kml
 the scheduler runs it every day at 04:00 UTC. The URLs and files it uses are
 listed in `config/cameras.php` (`sources`).
 
+Anything a later import adds or changes is written to the camera's history,
+like edits made in the admin panel. The public page `/changes` lists that
+history in everyday words, without saying who made a change.
+
 ### Checking cameras in Street View
 
 `php artisan cameras:street-view` keeps its progress in the database, so each

@@ -11,7 +11,7 @@ class PublicPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['/', '/about', '/privacy', '/sign-in'];
+    private const PAGES = ['/', '/changes', '/about', '/privacy', '/sign-in'];
 
     public function test_public_pages_load_with_the_required_footer(): void
     {
