@@ -13,16 +13,16 @@
                 <dd class="govuk-summary-list__value">#{{ $camera->id }}@if ($camera->borough), {{ ucfirst(strtolower($camera->borough)) }}@endif</dd>
             </div>
             <div class="govuk-summary-list__row">
-                <dt class="govuk-summary-list__key">Recorded as</dt>
-                <dd class="govuk-summary-list__value">{{ $camera->status->label() }}@if ($camera->raw_status) ({{ $camera->raw_status }})@endif</dd>
+                <dt class="govuk-summary-list__key">Our map says</dt>
+                <dd class="govuk-summary-list__value">{{ $camera->status->publicLabel() }}</dd>
             </div>
             <div class="govuk-summary-list__row">
-                <dt class="govuk-summary-list__key">Last seen</dt>
+                <dt class="govuk-summary-list__key">Last reported</dt>
                 <dd class="govuk-summary-list__value">{{ $camera->last_observed_at?->format('j F Y') ?? 'Not known' }}</dd>
             </div>
             <div class="govuk-summary-list__row">
                 <dt class="govuk-summary-list__key">Check it</dt>
-                <dd class="govuk-summary-list__value"><a class="govuk-link" href="{{ $camera->streetViewUrl() }}" target="_blank" rel="noopener noreferrer">Open in Street View (opens in a new tab)</a></dd>
+                <dd class="govuk-summary-list__value"><a class="govuk-link" href="{{ $camera->streetViewUrl() }}" target="_blank" rel="noopener noreferrer">See the street on Google (opens in a new tab)</a></dd>
             </div>
         </dl>
 

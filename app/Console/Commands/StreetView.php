@@ -20,10 +20,11 @@ use RuntimeException;
 class StreetView extends Command
 {
     protected $signature = 'cameras:street-view
-        {action=status : status, lookup (free), images (uses the monthly allowance) or record}
+        {action=status : status, lookup (free), images or around (both use the monthly allowance), or record}
         {file? : For record: a JSON file of camera ID => camera_seen, pole_cut, no_camera or unclear}
         {--limit= : How many cameras to do in this run}
-        {--enlarged : For record: every picture was judged from its enlarged view}';
+        {--enlarged : For record: every picture was judged from its enlarged view}
+        {--around : For record: the pictures from "around" were judged too}';
 
     protected $description = 'Find Street View links for cameras and record what they show';
 
@@ -32,6 +33,9 @@ class StreetView extends Command
     /** A dark camera on a dark wall is easily missed in a small picture, so these need the enlarged view. */
     private const NEEDS_ENLARGED = ['pole_cut', 'no_camera', 'unclear'];
 
+    /** The rest of the full circle, in degrees from the first view. Each picture is 45 degrees wide. */
+    private const TURNS = [-135, -90, -45, 45, 90, 135, 180];
+
     /** Look again after this long, as Google adds pictures and changes panorama IDs. */
     private const STALE_DAYS = 30;
 
@@ -39,7 +43,7 @@ class StreetView extends Command
     {
         $action = $this->argument('action');
 
-        if (in_array($action, ['lookup', 'images'], true) && ! config('services.street_view.key')) {
+        if (in_array($action, ['lookup', 'images', 'around'], true) && ! config('services.street_view.key')) {
             $this->error('Set GOOGLE_STREET_VIEW_KEY in .env first.');
 
             return self::FAILURE;
@@ -49,6 +53,7 @@ class StreetView extends Command
             'status' => $this->status($budget),
             'lookup' => $this->lookup($finder),
             'images' => $this->images($budget),
+            'around' => $this->around($budget),
             'record' => $this->record(),
             default => $this->fail("Unknown action: {$action}"),
         };
@@ -61,6 +66,7 @@ class StreetView extends Command
         $this->line('Looked up: '.(clone $checks)->count());
         $this->line('With a picture newer than our record: '.(clone $checks)->where('newer_image', true)->count());
         $this->line('Still to look at: '.StreetViewCheck::due()->whereHas('camera', fn ($q) => $q->forPlanner())->count());
+        $this->line('Still to look around: '.StreetViewCheck::toLookAround()->whereHas('camera', fn ($q) => $q->forPlanner())->count());
         foreach (StreetViewCheck::RESULTS as $result => $label) {
             $this->line("{$label}: ".(clone $checks)->where('result', $result)->count());
         }
@@ -96,12 +102,15 @@ class StreetView extends Command
 
             foreach ($cameras as $camera) {
                 $pano = $found[$camera->id];
-                StreetViewCheck::updateOrCreate(['camera_id' => $camera->id], [
+                $check = StreetViewCheck::firstOrNew(['camera_id' => $camera->id]);
+                // A recorded view may have been turned towards the camera; keep it while the panorama is the same.
+                $keep = $pano && $check->result && $check->pano_id === $pano['pano'];
+                $check->fill([
                     'pano_id' => $pano['pano'] ?? null,
-                    'heading' => $pano['heading'] ?? null,
+                    'heading' => $keep ? $check->heading : ($pano['heading'] ?? null),
                     'newer_image' => $pano && $pano['date'] > ($camera->last_observed_at?->format('Y-m') ?? ''),
                     'looked_up_at' => now(),
-                ]);
+                ])->save();
                 $done++;
             }
         }
@@ -122,12 +131,8 @@ class StreetView extends Command
             ->with('camera:id,status')
             ->orderBy('camera_id')
             ->get()
-            // Second looks first, then cameras whose state is not known at all.
-            ->sortBy(fn (StreetViewCheck $check) => match (true) {
-                in_array($check->result, ['no_camera', 'unclear'], true) => 0,
-                $check->camera->status === CameraStatus::Unknown => 1,
-                default => 2,
-            })
+            // Second looks first, then the states a newer picture is most useful against.
+            ->sortBy(fn (StreetViewCheck $check) => in_array($check->result, ['no_camera', 'unclear'], true) ? 0 : $this->priority($check))
             ->reject(fn (StreetViewCheck $check) => is_file($this->imagePath($check->camera_id)))
             ->take((int) ($this->option('limit') ?? 50));
 
@@ -138,42 +143,14 @@ class StreetView extends Command
                 break;
             }
 
-            // Never retried: each try may be billed.
-            try {
-                $response = Http::timeout(30)->get('https://maps.googleapis.com/maps/api/streetview', [
-                    'size' => '640x640',
-                    'pano' => $check->pano_id,
-                    'heading' => $check->heading,
-                    'fov' => 45,
-                    'pitch' => 10,
-                    'return_error_code' => 'true',
-                    'key' => config('services.street_view.key'),
-                ]);
-            } catch (ConnectionException) {
-                $this->error('Street View could not be reached. Run it again to carry on.');
-
-                return self::FAILURE;
-            }
-
-            if ($response->status() === 404) {
-                // The panorama ID has changed; the next lookup finds the new one.
-                $check->update(['looked_up_at' => now()->subYear(), 'newer_image' => false]);
-
+            $status = $this->fetch($check, $check->heading, $this->imagePath($check->camera_id));
+            if ($status === 404) {
                 continue;
             }
-            if ($response->status() === 403) {
-                $this->warn("Google refused (HTTP 403), most likely the project's daily limit. Saved {$saved}. Run it again tomorrow.");
-
+            if ($status !== 200) {
                 return self::FAILURE;
             }
-            if (! $response->successful()) {
-                $this->error("Street View answered HTTP {$response->status()}. Stopped.");
-
-                return self::FAILURE;
-            }
-
-            File::put($this->imagePath($check->camera_id), $response->body());
-            $this->enlarge($check->camera_id);
+            $this->enlarge($this->imagePath($check->camera_id), $this->largePath($check->camera_id));
             $saved++;
         }
 
@@ -182,20 +159,116 @@ class StreetView extends Command
         return self::SUCCESS;
     }
 
+    /** A newer picture can contradict a known state, so those come before unknown ones. */
+    private function priority(StreetViewCheck $check): int
+    {
+        return match ($check->camera->status) {
+            CameraStatus::Destroyed => 1,
+            CameraStatus::Obscured => 2,
+            CameraStatus::Unknown => 4,
+            default => 3,
+        };
+    }
+
+    /** Look the other ways at cameras the first view could not settle. */
+    private function around(StreetViewBudget $budget): int
+    {
+        File::ensureDirectoryExists($this->imageDir().'/around');
+
+        $checks = StreetViewCheck::toLookAround()
+            ->whereHas('camera', fn ($q) => $q->forPlanner())
+            ->with('camera:id,status')
+            ->orderBy('camera_id')
+            ->get()
+            ->sortBy(fn (StreetViewCheck $check) => $this->priority($check))
+            ->reject(fn (StreetViewCheck $check) => collect(self::TURNS)->every(fn ($turn) => is_file($this->aroundPath($check->camera_id, $turn))))
+            ->take((int) ($this->option('limit') ?? 25));
+
+        $saved = 0;
+        foreach ($checks as $check) {
+            foreach (self::TURNS as $turn) {
+                $path = $this->aroundPath($check->camera_id, $turn);
+                if (is_file($path)) {
+                    continue;
+                }
+                if (! $budget->take()) {
+                    $this->warn('This month\'s image limit is used up. Run it again next month.');
+                    break 2;
+                }
+                $status = $this->fetch($check, ($check->heading + $turn + 360) % 360, $path);
+                if ($status === 404) {
+                    break;
+                }
+                if ($status !== 200) {
+                    return self::FAILURE;
+                }
+                $this->enlarge($path, $path);
+                $saved++;
+            }
+        }
+
+        $this->info("Saved {$saved} images in {$this->imageDir()}/around. {$budget->remaining()} left this month.");
+
+        return self::SUCCESS;
+    }
+
+    /** One billable picture, saved to $path. Returns the HTTP status, 0 if Google could not be reached. */
+    private function fetch(StreetViewCheck $check, int $heading, string $path): int
+    {
+        // Never retried: each try may be billed.
+        try {
+            $response = Http::timeout(30)->get('https://maps.googleapis.com/maps/api/streetview', [
+                'size' => '640x640',
+                'pano' => $check->pano_id,
+                'heading' => $heading,
+                'fov' => 45,
+                'pitch' => 10,
+                'return_error_code' => 'true',
+                'key' => config('services.street_view.key'),
+            ]);
+        } catch (ConnectionException) {
+            $this->error('Street View could not be reached. Run it again to carry on.');
+
+            return 0;
+        }
+
+        if ($response->status() === 404) {
+            // The panorama ID has changed; the next lookup finds the new one.
+            $check->update(['looked_up_at' => now()->subYear(), 'newer_image' => false]);
+        } elseif ($response->status() === 403) {
+            $this->warn('Google refused (HTTP 403), most likely the project\'s daily limit. Run it again tomorrow.');
+        } elseif ($response->status() !== 200) {
+            $this->error("Street View answered HTTP {$response->status()}. Stopped.");
+        } else {
+            File::put($path, $response->body());
+        }
+
+        return $response->status();
+    }
+
     private function record(): int
     {
         $results = json_decode((string) @file_get_contents((string) $this->argument('file')), true);
-        $notes = [];
+        $notes = $turns = [];
         foreach (is_array($results) ? $results : [] as $cameraId => $entry) {
             if (is_array($entry)) {
                 $results[$cameraId] = $entry['result'] ?? '';
                 $notes[$cameraId] = $entry['note'] ?? null;
+                $turns[$cameraId] = $entry['turn'] ?? 0;
             }
         }
         if (! is_array($results) || array_filter($results, fn ($r) => ! is_string($r) || ! isset(StreetViewCheck::RESULTS[$r]))
-            || array_filter($notes, fn ($n) => $n !== null && (! is_string($n) || mb_strlen($n) > 255))) {
-            $this->error('Give a JSON file of camera ID => result, or camera ID => {"result", "note"}. Results: '
-                .implode(', ', array_keys(StreetViewCheck::RESULTS)).'. Notes are up to 255 characters.');
+            || array_filter($notes, fn ($n) => $n !== null && (! is_string($n) || mb_strlen($n) > 255))
+            || array_diff($turns, [0, ...self::TURNS])) {
+            $this->error('Give a JSON file of camera ID => result, or camera ID => {"result", "note", "turn"}. Results: '
+                .implode(', ', array_keys(StreetViewCheck::RESULTS)).'. Notes are up to 255 characters. Turns are '.implode(', ', self::TURNS).'.');
+
+            return self::FAILURE;
+        }
+
+        $bare = array_keys(array_filter($results, fn ($result, $id) => $result !== 'unclear' && blank($notes[$id] ?? null), ARRAY_FILTER_USE_BOTH));
+        if ($bare) {
+            $this->error('Nothing recorded. Add a note on where to look for cameras '.implode(', ', $bare).'.');
 
             return self::FAILURE;
         }
@@ -216,8 +289,19 @@ class StreetView extends Command
 
                 continue;
             }
-            $check->update(['result' => $result, 'checked_pano_id' => $check->pano_id, 'note' => $notes[$cameraId] ?? null, 'checked_at' => now()]);
-            File::delete([$this->imagePath((int) $cameraId), $this->largePath((int) $cameraId)]);
+            $check->update([
+                'result' => $result,
+                'checked_pano_id' => $check->pano_id,
+                // Links and the admin viewer then open facing the camera.
+                'heading' => $check->heading === null ? null : ($check->heading + ($turns[$cameraId] ?? 0) + 360) % 360,
+                'note' => $notes[$cameraId] ?? null,
+                'looked_around' => (bool) $this->option('around'),
+                'checked_at' => now(),
+            ]);
+            File::delete([
+                $this->imagePath((int) $cameraId), $this->largePath((int) $cameraId),
+                ...array_map(fn ($turn) => $this->aroundPath((int) $cameraId, $turn), self::TURNS),
+            ]);
             $recorded++;
         }
         $this->info("Recorded {$recorded} checks.");
@@ -226,23 +310,28 @@ class StreetView extends Command
     }
 
     /** The part a camera can be in, sky to street, at twice the size. */
-    private function enlarge(int $cameraId): void
+    private function enlarge(string $from, string $to): void
     {
-        $image = @imagecreatefromstring(File::get($this->imagePath($cameraId)));
+        $image = @imagecreatefromstring(File::get($from));
         if ($image === false) {
-            $this->warn("The picture of camera #{$cameraId} could not be enlarged.");
+            $this->warn("The picture {$from} could not be enlarged.");
 
             return;
         }
 
-        File::ensureDirectoryExists($this->imageDir().'/large');
+        File::ensureDirectoryExists(dirname($to));
         $band = imagecrop($image, ['x' => 0, 'y' => 60, 'width' => imagesx($image), 'height' => min(480, imagesy($image) - 60)]);
-        imagejpeg(imagescale($band, imagesx($band) * 2, -1, IMG_BICUBIC), $this->largePath($cameraId), 90);
+        imagejpeg(imagescale($band, imagesx($band) * 2, -1, IMG_BICUBIC), $to, 90);
     }
 
     private function largePath(int $cameraId): string
     {
         return $this->imageDir()."/large/{$cameraId}.jpg";
+    }
+
+    private function aroundPath(int $cameraId, int $turn): string
+    {
+        return $this->imageDir()."/around/{$cameraId}_{$turn}.jpg";
     }
 
     private function imageDir(): string

@@ -28,6 +28,7 @@ class CameraApiTest extends TestCase
             'status' => 'obscured',
             'raw_status' => 'Painted',
             'last_observed_at' => '2024-03-28T00:21:00Z',
+            'changed_at' => null,
             'source_ref' => 1,
         ]], $json['cameras']);
     }
@@ -73,5 +74,19 @@ class CameraApiTest extends TestCase
         $camera->update(['status' => CameraStatus::Destroyed]);
 
         $this->assertNotSame($before, $this->getJson(route('api.cameras'))->headers->get('ETag'));
+    }
+
+    public function test_it_says_when_this_site_last_changed_a_status(): void
+    {
+        [$corrected, $untouched] = Camera::factory()->count(2)->create(['status' => 'destroyed', 'bearing' => 1])->all();
+        $by = \App\Models\User::factory()->admin()->create();
+        $this->travelTo('2026-12-22 12:26:55');
+        app(\App\Services\Cameras\CameraEditor::class)->update($corrected, ['status' => 'live'], $by);
+        $this->travelTo('2026-12-23 09:00:00');
+        app(\App\Services\Cameras\CameraEditor::class)->update($corrected, ['bearing' => 2], $by);
+
+        $this->getJson(route('api.cameras'))
+            ->assertJsonPath('cameras.0.changed_at', '2026-12-22T12:26:55Z')
+            ->assertJsonPath('cameras.1.changed_at', null);
     }
 }

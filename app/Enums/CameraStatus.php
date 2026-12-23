@@ -16,6 +16,18 @@ enum CameraStatus: string
         return $this === self::Obscured || $this === self::Destroyed;
     }
 
+    /** The same thing in everyday words, for the public pages. */
+    public function publicLabel(): string
+    {
+        return match ($this) {
+            self::Live => 'In place',
+            self::Unknown => 'Not confirmed',
+            self::Obscured => 'Covered up',
+            self::Destroyed => 'Broken or missing',
+            self::Removed => 'Taken off the map',
+        };
+    }
+
     public function label(): string
     {
         return match ($this) {

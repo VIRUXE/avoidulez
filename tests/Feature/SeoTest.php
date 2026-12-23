@@ -9,7 +9,7 @@ class SeoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PUBLIC_PAGES = ['/', '/about', '/privacy', '/do-i-need-to-avoid-ulez'];
+    private const PUBLIC_PAGES = ['/', '/changes', '/about', '/privacy', '/do-i-need-to-avoid-ulez'];
 
     public function test_public_pages_are_indexable_with_canonical_and_description(): void
     {
@@ -80,7 +80,7 @@ class SeoTest extends TestCase
         foreach (self::PUBLIC_PAGES as $page) {
             $this->assertStringContainsString('<loc>'.url($page).'</loc>', $xml);
         }
-        $this->assertSame(4, substr_count($xml, '<loc>'));
+        $this->assertSame(count(self::PUBLIC_PAGES), substr_count($xml, '<loc>'));
     }
 
     public function test_public_pages_have_one_h1_and_lang(): void

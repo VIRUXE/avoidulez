@@ -14,9 +14,9 @@
             @else
                 The ones with a newer Street View picture come first, then the ones seen longest ago.
             @endif
-            Look at each one, on the street or in Street View, and say what you find. Every report is checked before the map changes.
+            Look at one, either in the street or in Google’s street pictures, then press the button that says what you found. A person checks every report before the map changes.
         </p>
-        <p class="govuk-body">If you use Street View, enter the image date it shows, so an old picture does not count as seen today. Leave the date empty if you saw the camera yourself today.</p>
+        <p class="govuk-body">If you looked at Google’s pictures, type the month and year shown on the picture. If you saw the camera yourself today, leave the date empty.</p>
 
         <form method="post" action="{{ route('recheck.near') }}" data-recheck-near hidden>
             @csrf
@@ -36,18 +36,18 @@
                     <h2 class="govuk-summary-card__title">Camera #{{ $camera->id }}@if ($camera->borough), {{ ucfirst(strtolower($camera->borough)) }}@endif</h2>
                     <ul class="govuk-summary-card__actions">
                         <li class="govuk-summary-card__action">
-                            <a class="govuk-link" href="{{ $camera->streetViewUrl() }}" target="_blank" rel="noopener noreferrer">Open in Street View<span class="govuk-visually-hidden"> (camera #{{ $camera->id }}, opens in a new tab)</span></a>
+                            <a class="govuk-link" href="{{ $camera->streetViewUrl() }}" target="_blank" rel="noopener noreferrer">See the street on Google<span class="govuk-visually-hidden"> (camera #{{ $camera->id }}, opens in a new tab)</span></a>
                         </li>
                     </ul>
                 </div>
                 <div class="govuk-summary-card__content">
                     <dl class="govuk-summary-list">
                         <div class="govuk-summary-list__row">
-                            <dt class="govuk-summary-list__key">Recorded as</dt>
-                            <dd class="govuk-summary-list__value">{{ $camera->status->label() }}@if ($camera->raw_status) ({{ $camera->raw_status }})@endif</dd>
+                            <dt class="govuk-summary-list__key">Our map says</dt>
+                            <dd class="govuk-summary-list__value">{{ $camera->status->publicLabel() }}</dd>
                         </div>
                         <div class="govuk-summary-list__row">
-                            <dt class="govuk-summary-list__key">Last seen</dt>
+                            <dt class="govuk-summary-list__key">Last reported</dt>
                             <dd class="govuk-summary-list__value">{{ $camera->last_observed_at?->format('j F Y') ?? 'Not known' }}</dd>
                         </div>
                         @if ($camera->streetViewCheck?->checked_at)

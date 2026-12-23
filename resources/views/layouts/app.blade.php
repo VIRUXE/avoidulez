@@ -34,7 +34,7 @@
                     <button type="button" class="govuk-service-navigation__toggle govuk-js-service-navigation-toggle" aria-controls="navigation" hidden aria-hidden="true">Menu</button>
                     <ul class="govuk-service-navigation__list" id="navigation">
                         @php
-                            $items = [['planner', 'Plan a route'], ['submissions.create', 'Report a camera'], ['recheck.index', 'Re-check cameras']];
+                            $items = [['planner', 'Plan a route'], ['submissions.create', 'Report a camera'], ['recheck.index', 'Re-check cameras'], ['changes', 'What has changed']];
                             if (auth()->check()) {
                                 $items[] = ['submissions.index', 'My submissions'];
                             }
@@ -92,11 +92,12 @@
         <div class="govuk-width-container">
             <p class="govuk-body-s"><strong>Not affiliated with TfL or the UK government.</strong> Avoid ULEZ is an independent site.</p>
             <p class="govuk-body-s">
-                Camera locations are crowd-sourced and kept up to date by people using this site. Map data
+                Camera locations come from members of the public, not from TfL. Map data
                 © <a class="govuk-link" href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>.
             </p>
             <ul class="app-footer__links govuk-body-s">
                 <li><a class="govuk-link" href="{{ route('eligibility') }}">Do you need to avoid ULEZ?</a></li>
+                <li><a class="govuk-link" href="{{ route('changes') }}">What has changed</a></li>
                 <li><a class="govuk-link" href="{{ route('about') }}">About</a></li>
                 <li><a class="govuk-link" href="{{ route('privacy') }}">Privacy</a></li>
                 <li>This site is open source: <a class="govuk-link" href="{{ config('app.source_url') }}" rel="noopener">code on GitHub</a></li>

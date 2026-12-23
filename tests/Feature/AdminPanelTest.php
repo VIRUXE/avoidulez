@@ -64,13 +64,13 @@ class AdminPanelTest extends TestCase
         }
 
         Livewire::test(ListCameras::class)
-            ->assertSee('Camera visible')->assertSee('dark camera on arm left of the traffic light')->assertSee('22 Dec 2026')->assertSee('PANO'.$seen->id)
+            ->assertSee('Camera visible')->assertSee('Dark camera on arm left of the traffic light')->assertSee('22 Dec 2026')->assertSee('PANO'.$seen->id)
             ->filterTable('street_view', 'camera_seen')->assertCanSeeTableRecords([$seen])->assertCanNotSeeTableRecords([$unclear, $new])
             ->filterTable('street_view', 'none')->assertCanSeeTableRecords([$new])->assertCanNotSeeTableRecords([$seen, $unclear])
             ->removeTableFilters()->sortTable('streetViewCheck.checked_at')->assertCanSeeTableRecords([$seen, $unclear, $new]);
 
         Livewire::test(EditCamera::class, ['record' => $seen->id])
-            ->assertSee('Camera visible')->assertSee('dark camera on arm left of the traffic light')->assertSee('PANO'.$seen->id)
+            ->assertSee('Camera visible')->assertSee('Dark camera on arm left of the traffic light')->assertSee('PANO'.$seen->id)
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame('camera_seen', $seen->streetViewCheck()->value('result'));
         Livewire::test(EditCamera::class, ['record' => $new->id])->assertSee('Not checked yet');
@@ -166,6 +166,20 @@ class AdminPanelTest extends TestCase
         Livewire::test(ListCameraSubmissions::class)
             ->assertSee('Seen as recorded')
             ->assertSee('May 2025');
+    }
+
+    public function test_the_camera_list_starts_with_the_latest_changed(): void
+    {
+        $this->admin();
+        [$edited, $checked, $old] = Camera::factory()->count(3)->create(['updated_at' => now()->subDays(5)]);
+        Camera::whereKey($edited->id)->update(['updated_at' => now()->subDay()]);
+        $checked->streetViewCheck()->create(['result' => 'camera_seen', 'checked_at' => now(), 'looked_up_at' => now()]);
+        $old->streetViewCheck()->create(['result' => 'unclear', 'checked_at' => now()->subDays(9), 'looked_up_at' => now()]);
+
+        Livewire::test(ListCameras::class)
+            ->assertCanSeeTableRecords([$checked, $edited, $old], inOrder: true)
+            ->sortTable('changed_at')
+            ->assertCanSeeTableRecords([$old, $edited, $checked], inOrder: true);
     }
 
     public function test_the_camera_list_links_each_camera_to_street_view(): void

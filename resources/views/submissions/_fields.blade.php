@@ -14,10 +14,11 @@
 <div class="govuk-form-group @error('lat') govuk-form-group--error @enderror @error('lng') govuk-form-group--error @enderror">
     <fieldset class="govuk-fieldset">
         <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">Where is it?</legend>
-        <div class="govuk-hint">Click the map to place the camera. Zoom in first so it lands on the right side of the road.</div>
+        <div class="govuk-hint">Make the map bigger with the + button, then press the spot where the camera is.</div>
         @error('lat')<p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ $message }}</p>@enderror
         @error('lng')<p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ $message }}</p>@enderror
         <div class="app-map app-map--picker" data-map-picker data-lat-input="lat" data-lng-input="lng"></div>
+        <p class="govuk-hint">These two boxes fill themselves in when you press the map. You do not need to type in them.</p>
         <div class="app-coordinates">
             <div class="govuk-form-group">
                 <label class="govuk-label" for="lat">Latitude</label>
@@ -60,7 +61,7 @@
 
 <div class="govuk-form-group @error('bearing') govuk-form-group--error @enderror">
     <label class="govuk-label govuk-label--m" for="bearing">Which way does it face? (optional)</label>
-    <div class="govuk-hint" id="bearing-hint">A compass bearing from 0 to 359. North is 0, east is 90.</div>
+    <div class="govuk-hint" id="bearing-hint">Leave this empty if you do not know. If you do, give the compass direction as a number: north is 0, east is 90, south is 180, west is 270.</div>
     @error('bearing')<p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ $message }}</p>@enderror
     <input class="govuk-input govuk-input--width-4 @error('bearing') govuk-input--error @enderror" id="bearing" name="bearing" type="text" inputmode="numeric" value="{{ old('bearing', $camera?->bearing) }}" aria-describedby="bearing-hint">
 </div>

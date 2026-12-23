@@ -14,7 +14,7 @@
                 <tr style="border-bottom: 1px solid #eee; vertical-align: top;">
                     <td style="padding: 0.4rem; white-space: nowrap;">{{ $change->created_at?->format('j M Y H:i') }}</td>
                     <td style="padding: 0.4rem;">
-                        {{ $change->user?->name ?? 'Deleted user' }}
+                        {{ $change->user?->name ?? 'Community map or deleted user' }}
                         @if ($change->submission_id)
                             <br><span style="opacity: 0.7;">submission #{{ $change->submission_id }}</span>
                         @endif

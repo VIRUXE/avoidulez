@@ -1,6 +1,7 @@
 // The route planner page: wires the form, the map and the route-finding worker.
 
 import { search, inBbox } from './geocode.js';
+import { lastNews, statusLabel } from './describe.js';
 import { streetViewUrl } from './gmaps.js';
 import { createMap } from './map.js';
 import { renderError, renderResult, errorMessage } from './results.js';
@@ -15,6 +16,7 @@ const dataDate = document.getElementById('planner-data-date');
 const allowDisabled = document.getElementById('allow-disabled');
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const sentence = (text) => `${text[0].toUpperCase()}${text.slice(1)}.`;
 const formatDate = (iso) => (iso
     ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     : 'date not known');
@@ -43,11 +45,11 @@ const map = createMap(document.getElementById('map'), {
         const updateUrl = root.dataset.updateUrlTemplate.replace('__ID__', encodeURIComponent(camera.id));
         const disabled = ['obscured', 'destroyed'].includes(camera.status);
         map.popup(point, `
-            <p><strong>Camera #${escapeHtml(camera.id)}</strong></p>
-            <p>${disabled ? 'Reported disabled' : 'Avoided by routes'}: ${escapeHtml(camera.raw_status && camera.raw_status !== 'null' ? camera.raw_status : camera.status)}</p>
-            <p>Last seen ${escapeHtml(formatDate(camera.last_observed_at && camera.last_observed_at !== 'null' ? camera.last_observed_at : null))}</p>
-            <p><a class="govuk-link" href="${escapeHtml(streetViewUrl(camera))}" target="_blank" rel="noopener noreferrer">Open in Street View</a></p>
-            <p><a class="govuk-link" href="${escapeHtml(updateUrl)}">Suggest an update</a></p>`);
+            <p><strong>Camera ${escapeHtml(camera.id)}: ${escapeHtml(statusLabel(camera).toLowerCase())}</strong></p>
+            <p>${disabled ? 'It may have been repaired since.' : 'We plan routes to avoid it.'}</p>
+            <p>${escapeHtml(sentence(lastNews(camera, formatDate)))}</p>
+            <p><a class="govuk-link" href="${escapeHtml(streetViewUrl(camera))}" target="_blank" rel="noopener noreferrer">See the street (opens Google)</a></p>
+            <p><a class="govuk-link" href="${escapeHtml(updateUrl)}">Tell us it has changed</a></p>`);
     },
 });
 
@@ -240,7 +242,7 @@ document.getElementById('use-location').addEventListener('click', () => {
         },
         () => {
             fields.from.error.hidden = false;
-            fields.from.error.textContent = 'We could not get your location. Type a place or click the map.';
+            fields.from.error.textContent = 'We could not find where you are. Type your postcode instead.';
         },
         { enableHighAccuracy: true, timeout: 10000 },
     );

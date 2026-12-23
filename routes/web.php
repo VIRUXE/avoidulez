@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CameraApiController;
+use App\Http\Controllers\CameraChangesController;
 use App\Http\Controllers\FeedController;
 use App\Http\Controllers\LocalAuthController;
 use App\Http\Controllers\PlannerStatController;
@@ -12,12 +13,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'planner')->name('planner');
 Route::view('/about', 'about')->name('about');
+Route::get('/changes', CameraChangesController::class)->name('changes');
 Route::view('/privacy', 'privacy')->name('privacy');
 Route::view('/do-i-need-to-avoid-ulez', 'eligibility')->name('eligibility');
 
 Route::get('/sitemap.xml', fn () => response(
     '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n"
-    .collect(['planner', 'eligibility', 'about', 'privacy'])->map(fn ($r) => '  <url><loc>'.e(route($r)).'</loc></url>')->implode("\n")
+    .collect(['planner', 'eligibility', 'changes', 'about', 'privacy'])->map(fn ($r) => '  <url><loc>'.e(route($r)).'</loc></url>')->implode("\n")
     ."\n</urlset>\n",
     200,
     ['Content-Type' => 'application/xml']

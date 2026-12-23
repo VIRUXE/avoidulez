@@ -11,7 +11,7 @@ class PublicPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['/', '/about', '/privacy', '/sign-in', '/do-i-need-to-avoid-ulez'];
+    private const PAGES = ['/', '/changes', '/about', '/privacy', '/sign-in', '/do-i-need-to-avoid-ulez'];
 
     public function test_eligibility_page_tells_people_who_does_not_pay(): void
     {
@@ -67,7 +67,7 @@ class PublicPagesTest extends TestCase
     public function test_about_says_the_charge_is_still_owed(): void
     {
         $this->get('/about')
-            ->assertSee('legally due for a non-compliant vehicle driven in the zone whether or not a camera records it')
+            ->assertSee('you must pay the charge when you drive in the zone, whether or not a camera sees you')
             ->assertSee('crowd-sourced');
     }
 
@@ -76,7 +76,7 @@ class PublicPagesTest extends TestCase
         $this->get(route('privacy'))
             ->assertSee('Show cameras near me')
             ->assertSee('is not stored')
-            ->assertSee('Street View');
+            ->assertSee('Google Maps in a new tab');
     }
 
     public function test_privacy_explains_the_anonymous_counters(): void
@@ -115,7 +115,7 @@ class PublicPagesTest extends TestCase
             ->assertSee('data-cameras-url="'.route('api.cameras').'"', false)
             ->assertSee('data-stats-url="'.route('api.stats').'"', false)
             ->assertSee('data-graph-manifest-url="'.asset('graph/manifest.json').'"', false)
-            ->assertSee('Allow routes past cameras reported disabled')
+            ->assertSee('Allow routes past broken or covered cameras')
             ->assertSee('Plan route');
     }
 
@@ -154,11 +154,11 @@ class PublicPagesTest extends TestCase
     {
         $this->get('/')
             ->assertSee('id="allow-disabled"', false)
-            ->assertSee('Allow routes past cameras reported disabled')
+            ->assertSee('Allow routes past broken or covered cameras')
             ->assertDontSee('Avoid disabled cameras too');
 
         $this->get('/about')
-            ->assertSee('Allow routes past cameras reported disabled')
+            ->assertSee('Allow routes past broken or covered cameras')
             ->assertDontSee('Avoid disabled cameras too');
     }
 }

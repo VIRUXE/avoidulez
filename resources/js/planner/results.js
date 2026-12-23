@@ -1,6 +1,7 @@
 // Builds the HTML for a planned route and for errors. Pure functions: text in,
 // markup out, so the wording can be tested without a browser.
 
+import { lastNews, statusLabel } from './describe.js';
 import { googleMapsUrl } from './gmaps.js';
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -22,9 +23,7 @@ export function formatMinutes(seconds) {
 }
 
 function cameraLine(camera, formatDate) {
-    const reported = camera.raw_status || camera.status;
-
-    return `Camera #${escapeHtml(camera.id)}: ${escapeHtml(reported)}, last seen ${escapeHtml(formatDate(camera.last_observed_at))}`;
+    return `Camera ${escapeHtml(camera.id)}: ${escapeHtml(statusLabel(camera))}, ${escapeHtml(lastNews(camera, formatDate))}`;
 }
 
 function comparison(result) {
@@ -82,10 +81,10 @@ export function renderResult(result, { formatDate, aboutUrl = null, places = {} 
     }
 
     if (result.startOnCamera) {
-        parts.push('<div class="govuk-inset-text">Your start point is next to a known camera.</div>');
+        parts.push('<div class="govuk-inset-text">Your starting place is next to a known camera.</div>');
     }
     if (result.endOnCamera) {
-        parts.push('<div class="govuk-inset-text">Your destination is next to a known camera.</div>');
+        parts.push('<div class="govuk-inset-text">The place you are going to is next to a known camera.</div>');
     }
 
     if (disabled.length) {
@@ -95,14 +94,14 @@ export function renderResult(result, { formatDate, aboutUrl = null, places = {} 
                 <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
                 <strong class="govuk-warning-text__text">
                     <span class="govuk-visually-hidden">Warning</span>
-                    Take care: this route passes ${plural(disabled.length, 'camera', 'cameras')} reported disabled. ${one ? 'It' : 'They'} may have been repaired since.
+                    Take care: this route passes ${plural(disabled.length, 'camera', 'cameras')} last reported broken or covered. ${one ? 'It' : 'They'} may have been repaired since.
                 </strong>
             </div>
             <ul class="govuk-list govuk-list--bullet">${disabled.map((c) => `<li>${cameraLine(c, formatDate)}</li>`).join('')}</ul>`);
     }
 
     const more = aboutUrl ? ` <a class="govuk-link" href="${escapeHtml(aboutUrl)}">More about this</a>` : '';
-    parts.push(`<p class="govuk-body-s">The ULEZ charge is still owed for a vehicle that does not meet the standard, whether or not a camera sees it.${more}</p>`);
+    parts.push(`<p class="govuk-body-s">If your vehicle does not meet the ULEZ rules, you still have to pay the charge, whether or not a camera sees you.${more}</p>`);
 
     if (GOOGLE_MAPS_LINK) {
         parts.push(`
@@ -120,7 +119,7 @@ export function renderResult(result, { formatDate, aboutUrl = null, places = {} 
 
     parts.push(`
         <details class="govuk-details">
-            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Directions</span></summary>
+            <summary class="govuk-details__summary"><span class="govuk-details__summary-text">Show the directions, road by road</span></summary>
             <div class="govuk-details__text app-steps">
                 <ol class="govuk-list govuk-list--number">
                     ${result.steps.map((s) => `<li>${escapeHtml(s.name)}, ${formatMiles(s.distanceM)}</li>`).join('')}
@@ -133,15 +132,15 @@ export function renderResult(result, { formatDate, aboutUrl = null, places = {} 
 
 const ERRORS = {
     need_both: 'Enter where you are starting from and where you are going.',
-    not_found: 'We could not find that place. Check the spelling, try a postcode, or click the map.',
+    not_found: 'We could not find that place. Check the spelling, try a postcode, or press the spot on the map.',
     outside_area: 'That place is too far from London. Choose somewhere within about 20 miles of Greater London.',
-    too_far_outside: 'That place is too far outside Greater London for us to find a road in. Choose somewhere closer, or click the map.',
-    from_too_far: 'Your start point is not near a road we can route on. Move it closer to a road.',
-    to_too_far: 'Your destination is not near a road we can route on. Move it closer to a road.',
-    no_route: 'No route found between these two places by car.',
-    search_failed: 'Place search is not working at the moment. You can still click the map to set a point.',
-    graph_failed: 'The road map could not be downloaded. Check your connection.',
-    cameras_failed: 'The camera list could not be downloaded. Check your connection.',
+    too_far_outside: 'That place is too far outside Greater London for us to find a road in. Choose somewhere closer, or press a spot on the map.',
+    from_too_far: 'Your starting place is not near a road we know. Choose somewhere closer to a road.',
+    to_too_far: 'The place you are going to is not near a road we know. Choose somewhere closer to a road.',
+    no_route: 'We could not find a way to drive between these two places. Try a different start or finish nearby.',
+    search_failed: 'Place search is not working at the moment. You can still press a box, then press the spot on the map.',
+    graph_failed: 'The road map did not load. Check you are connected to the internet, then try again.',
+    cameras_failed: 'The camera list did not load. Check you are connected to the internet, then try again.',
 };
 const RETRY = new Set(['graph_failed', 'cameras_failed']);
 

@@ -83,6 +83,10 @@ php artisan cameras:import data/raw/london-ulez.kml data/raw/bromley-croydon.kml
 the scheduler runs it every day at 04:00 UTC. The URLs and files it uses are
 listed in `config/cameras.php` (`sources`).
 
+Anything a later import adds or changes is written to the camera's history,
+like edits made in the admin panel. The public page `/changes` lists that
+history in everyday words, without saying who made a change.
+
 ### Checking cameras in Street View
 
 `php artisan cameras:street-view` keeps its progress in the database, so each
@@ -92,21 +96,40 @@ run carries on from the last. It needs `GOOGLE_STREET_VIEW_KEY` in `.env`.
 php artisan cameras:street-view status           # progress and images left this month
 php artisan cameras:street-view lookup           # free: find a Street View link for every camera
 php artisan cameras:street-view images --limit=50   # fetch pictures to look at (counts towards the limit)
+php artisan cameras:street-view around --limit=25   # the rest of the circle for cameras not settled (7 images each)
 php artisan cameras:street-view record results.json --enlarged # save what they showed, delete the pictures
 ```
+
+`images` and `around` only fetch cameras whose Street View picture is newer than our
+record, and take those the map calls destroyed first, then obscured, live and unknown.
 
 Judge every picture from its enlarged view in `storage/app/private/street-view/large`:
 cameras are easily missed at normal size. Without `--enlarged`, `record` refuses
 `pole_cut`, `no_camera` and `unclear`.
 
-`results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, like
-`{"84": "camera_seen"}`, or to a result with a note on where to look:
-`{"84": {"result": "camera_seen", "note": "on the arm left of the light"}}`. Results and
-check dates show on the re-check page, and with the note on each camera in the admin
-panel; they never change a camera's status. With `GOOGLE_MAPS_EMBED_KEY` (Maps Embed API, free,
+The camera is often beside the first view. `around` fetches the other seven
+views of the full circle for cameras recorded `unclear` or `no_camera`. Record those with
+`--enlarged --around`, adding `"turn": -45` (or -135, -90, 45, 90, 135, 180) when the camera is in that
+view, so links open facing it.
+
+`results.json` maps camera IDs to `camera_seen`, `pole_cut`, `no_camera` or `unclear`, with
+a note on where to look: `{"84": {"result": "camera_seen", "note": "on the arm left of the light"}}`.
+The note is optional only for `unclear`. Results and check dates show on the re-check
+page. The admin panel gives every camera's current state in words, note included, and says
+when it disagrees with the map. Recording a check never changes a camera's status.
+Change it on the camera's edit page, which keeps a history, and only on clear evidence:
+
+| The newer picture shows | Set the status to |
+|---|---|
+| A camera standing where the map says destroyed | Live |
+| Clean lens glass where the map says obscured | Live |
+| A pole that has been cut down | Destroyed |
+| Anything less certain | Leave it as it is |
+
+A picture cannot show whether a camera is working. With `GOOGLE_MAPS_EMBED_KEY` (Maps Embed API, free,
 restricted to this site) the admin edit page also shows Google's viewer at that angle. Images stop at `GOOGLE_STREET_VIEW_MONTHLY_IMAGES`
-(5,000 by default) and start again the next month. The Google Cloud
-project also has its own limit of 1,000 images a day; past it Google answers HTTP 403,
+(5,000 by default, never more than 9,000) and start again the next month. The Google Cloud
+project can also have its own daily limit; past it Google answers HTTP 403,
 and the run can carry on the next day. Google's terms restrict
 storing Street View images and building datasets from them.
 

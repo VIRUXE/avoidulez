@@ -135,15 +135,33 @@ class StreetViewTest extends TestCase
         $this->assertSame([2, 1], DB::table('street_view_usage')->orderBy('month')->pluck('images')->map(fn ($n) => (int) $n)->all());
     }
 
-    public function test_images_start_with_cameras_of_unknown_state(): void
+    public function test_images_start_with_the_states_a_newer_picture_can_contradict(): void
     {
         Http::fake(['*' => Http::response('jpeg')]);
-        $this->check(Camera::factory()->create(['status' => CameraStatus::Live]));
-        $unknown = Camera::factory()->create(['status' => CameraStatus::Unknown]);
-        $this->check($unknown);
+        $ids = [];
+        foreach ([CameraStatus::Unknown, CameraStatus::Live, CameraStatus::Obscured, CameraStatus::Destroyed] as $status) {
+            $camera = Camera::factory()->create(['status' => $status]);
+            $this->check($camera);
+            $ids[] = $camera->id;
+        }
 
-        $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
-        $this->assertFileExists(storage_path("app/private/street-view/{$unknown->id}.jpg"));
+        foreach (array_reverse($ids) as $n => $id) {
+            $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
+            $this->assertFileExists(storage_path("app/private/street-view/{$id}.jpg"));
+            Http::assertSentCount($n + 1);
+        }
+    }
+
+    public function test_looking_around_starts_with_a_known_state(): void
+    {
+        Http::fake(['*' => Http::response($this->picture())]);
+        $done = ['result' => 'unclear', 'checked_pano_id' => 'PANO', 'checked_at' => now()];
+        $this->check(Camera::factory()->create(['status' => CameraStatus::Unknown]), $done);
+        $destroyed = Camera::factory()->create(['status' => CameraStatus::Destroyed]);
+        $this->check($destroyed, $done);
+
+        $this->artisan('cameras:street-view around --limit=1')->assertSuccessful();
+        $this->assertFileExists(storage_path("app/private/street-view/around/{$destroyed->id}_45.jpg"));
     }
 
     private function picture(): string
@@ -165,7 +183,7 @@ class StreetViewTest extends TestCase
 
         $file = storage_path('results.json');
         foreach (['unclear', 'pole_cut', 'no_camera'] as $result) {
-            file_put_contents($file, json_encode([$camera->id => $result]));
+            file_put_contents($file, json_encode([$camera->id => ['result' => $result, 'note' => 'by the gate']]));
             $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])
                 ->expectsOutputToContain('Nothing recorded')->assertFailed();
             $this->assertNull($camera->streetViewCheck()->first()->result);
@@ -185,6 +203,53 @@ class StreetViewTest extends TestCase
 
         $this->artisan('cameras:street-view images --limit=1')->assertSuccessful();
         $this->assertFileExists(storage_path("app/private/street-view/{$again->id}.jpg"));
+    }
+
+    public function test_an_unsettled_camera_is_looked_at_from_the_other_directions(): void
+    {
+        Http::fake(['*' => Http::response($this->picture())]);
+        $camera = Camera::factory()->create();
+        $check = $this->check($camera, ['heading' => 30, 'result' => 'unclear', 'checked_pano_id' => 'PANO', 'checked_at' => now()]);
+        $this->check(Camera::factory()->create(), ['result' => 'camera_seen', 'checked_pano_id' => 'PANO', 'checked_at' => now()]);
+
+        $this->artisan('cameras:street-view around')->assertSuccessful();
+        $this->assertSame(['255', '300', '345', '75', '120', '165', '210'], collect(Http::recorded())->map(fn ($r) => (string) $r[0]['heading'])->all());
+        $this->assertSame(7, app(StreetViewBudget::class)->used());
+        $around = storage_path("app/private/street-view/around/{$camera->id}_-90.jpg");
+        $this->assertSame(1280, getimagesize($around)[0]);
+
+        // Nothing is fetched twice.
+        $this->artisan('cameras:street-view around')->assertSuccessful();
+        $this->assertSame(7, app(StreetViewBudget::class)->used());
+
+        $file = tempnam(sys_get_temp_dir(), 'sv');
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left', 'turn' => 30]]));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--around' => true])->assertFailed();
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left', 'turn' => -90]]));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--around' => true])->assertSuccessful();
+        $this->assertSame(300, $check->refresh()->heading);
+        $this->assertFileDoesNotExist($around);
+
+        // A later lookup that finds the same panorama leaves the view facing the camera.
+        $check->update(['pano_id' => 'P1', 'looked_up_at' => now()->subYear()]);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*' => Http::response($this->metadata(now()->format('Y-m')))]);
+        $this->artisan('cameras:street-view lookup')->assertSuccessful();
+        $this->assertSame(300, $check->refresh()->heading);
+        unlink($file);
+    }
+
+    public function test_a_camera_stays_to_look_around_until_that_is_done(): void
+    {
+        $check = $this->check(Camera::factory()->create());
+        $file = tempnam(sys_get_temp_dir(), 'sv');
+        file_put_contents($file, json_encode([$check->camera_id => 'unclear']));
+
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true])->assertSuccessful();
+        $this->assertSame(1, StreetViewCheck::toLookAround()->count());
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true, '--around' => true])->assertSuccessful();
+        $this->assertSame(0, StreetViewCheck::toLookAround()->count());
+        unlink($file);
     }
 
     public function test_the_daily_refusal_is_explained(): void
@@ -211,7 +276,7 @@ class StreetViewTest extends TestCase
         $this->assertFileExists($image);
 
         $file = storage_path('results.json');
-        file_put_contents($file, json_encode([$camera->id => 'camera_seen']));
+        file_put_contents($file, json_encode([$camera->id => ['result' => 'camera_seen', 'note' => 'left']]));
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertSuccessful();
 
         $this->assertFileDoesNotExist($image);
@@ -238,12 +303,34 @@ class StreetViewTest extends TestCase
             file_put_contents($file, json_encode([$camera->id => $bad]));
             $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
         }
+        file_put_contents($file, json_encode([$camera->id => 'camera_seen']));
+        $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->expectsOutputToContain('Add a note')->assertFailed();
         // The note belongs to one result, so a new result without one clears it. The doubtful check still applies.
         file_put_contents($file, json_encode([$camera->id => ['result' => 'unclear']]));
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file])->assertFailed();
         $this->artisan('cameras:street-view', ['action' => 'record', 'file' => $file, '--enlarged' => true])->assertSuccessful();
         $this->assertDatabaseHas('street_view_checks', ['camera_id' => $camera->id, 'result' => 'unclear', 'note' => null]);
         unlink($file);
+    }
+
+    public function test_every_camera_can_say_its_current_state(): void
+    {
+        $camera = Camera::factory()->create(['status' => CameraStatus::Destroyed]);
+        $this->assertStringContainsString('no picture newer', $camera->streetViewState());
+
+        $check = $this->check($camera);
+        $state = fn () => $camera->refresh()->streetViewState();
+        $this->assertStringContainsString('Not looked at yet', $state());
+        $check->update(['result' => 'camera_seen', 'note' => 'left of the light']);
+        $this->assertSame('A camera is there. Our map says Destroyed, so this needs a decision. Left of the light.', $state());
+        $check->update(['result' => 'pole_cut', 'note' => null]);
+        $this->assertSame('The pole has been cut down.', $state());
+        $camera->update(['status' => CameraStatus::Live]);
+        $this->assertSame('The pole has been cut down. Our map still says Live.', $state());
+        $check->update(['result' => 'unclear']);
+        $this->assertStringContainsString('still to be looked at', $state());
+        $check->update(['looked_around' => true]);
+        $this->assertStringContainsString('all the way round', $state());
     }
 
     public function test_recheck_puts_unsettled_cameras_with_a_newer_picture_first(): void

@@ -23,7 +23,7 @@
         </ul>
 
         <p class="govuk-body">If you press “Show cameras near me” on the re-check page, your location is sent to us once to find the nearest cameras. It is not stored.</p>
-        <p class="govuk-body">“Open in Street View” links open Google Maps in a new tab. Google sees that visit; we show nothing of Google’s on this site.</p>
+        <p class="govuk-body">Links that show you the street open Google Maps in a new tab. Google sees that visit; we show nothing of Google’s on this site.</p>
 
         <h2 class="govuk-heading-m">Cookies</h2>
         <p class="govuk-body">This site sets one cookie, which keeps you signed in and protects forms. There are no advertising or tracking cookies.</p>

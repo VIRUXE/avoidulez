@@ -5,7 +5,11 @@
 <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
         <h1 class="govuk-heading-l">Sign in</h1>
-        <p class="govuk-body">You only need to sign in to report a camera. Planning a route needs no account.</p>
+        <p class="govuk-body">You do not need to sign in to plan a route. You only sign in to tell us about a camera.</p>
+
+        @if ($providers)
+            <p class="govuk-body">Use the Google or Facebook account you already have. You type your password on their website, and we never see it.</p>
+        @endif
 
         @forelse ($providers as $provider => $label)
             <p><a href="{{ route('auth.redirect', $provider) }}" role="button" draggable="false" class="govuk-button govuk-button--secondary" data-module="govuk-button">Sign in with {{ $label }}</a></p>
@@ -14,7 +18,7 @@
         @endforelse
 
         @if ($providers)
-            <p class="govuk-body-s">We store your name, email address and profile picture link. See <a class="govuk-link" href="{{ route('privacy') }}">privacy</a>.</p>
+            <p class="govuk-body-s">We store your name, email address and profile picture link. <a class="govuk-link" href="{{ route('privacy') }}">Read what we keep and why</a>.</p>
         @endif
 
         @if ($localSignIn)

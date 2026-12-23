@@ -24,6 +24,7 @@ class StreetViewCheck extends Model
         return [
             'heading' => 'integer',
             'newer_image' => 'boolean',
+            'looked_around' => 'boolean',
             'looked_up_at' => 'datetime',
             'checked_at' => 'datetime',
         ];
@@ -39,6 +40,13 @@ class StreetViewCheck extends Model
     {
         return $query->whereNotNull('pano_id')->where('newer_image', true)
             ->where(fn (Builder $q) => $q->whereNull('checked_pano_id')->orWhereColumn('checked_pano_id', '!=', 'pano_id'));
+    }
+
+    /** The first view did not show a camera, and the other directions have not been looked at. */
+    public function scopeToLookAround(Builder $query): Builder
+    {
+        return $query->whereIn('result', ['unclear', 'no_camera'])->where('looked_around', false)
+            ->whereNotNull('pano_id')->whereColumn('checked_pano_id', 'pano_id');
     }
 
     public function resultLabel(): ?string

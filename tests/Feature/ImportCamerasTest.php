@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\CameraStatus;
 use App\Models\Camera;
+use App\Models\CameraChange;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -55,6 +56,43 @@ class ImportCamerasTest extends TestCase
         Camera::where('source_ref', 1)->update(['status' => 'removed', 'locally_modified' => true]);
         $this->import()->expectsOutputToContain('skipped_modified: 1')->assertSuccessful();
         $this->assertSame(CameraStatus::Removed, Camera::where('source_ref', 1)->sole()->status);
+    }
+
+    public function test_later_imports_are_kept_in_the_history_but_the_first_is_not(): void
+    {
+        $this->import();
+        $this->assertSame(0, CameraChange::count());
+
+        Camera::where('source_ref', 1)->update(['status' => 'live']);
+        Camera::where('source_ref', 18)->delete();
+        // A new date alone is not a change to the camera.
+        Camera::where('source_ref', 118)->update(['last_observed_at' => '2020-01-01']);
+        $this->import();
+
+        $this->assertSame(2, CameraChange::count());
+        $changed = Camera::where('source_ref', 1)->sole()->history()->sole();
+        $this->assertSame(['live', 'obscured', null], [$changed->before['status'], $changed->after['status'], $changed->user_id]);
+        $this->assertNull(Camera::where('source_ref', 18)->sole()->history()->sole()->before);
+
+        $this->import();
+        $this->assertSame(2, CameraChange::count());
+    }
+
+    public function test_positions_are_kept_to_what_the_database_holds_so_a_rerun_moves_nothing(): void
+    {
+        $kml = str_replace('<coordinates>', '<coordinates>0.0000004', file_get_contents(base_path('tests/fixtures/cameras.kml')));
+        $kml = preg_replace('/<coordinates>0\.0000004\s*(-?\d+\.\d{1,6})\d*,(\d+\.\d{1,6})\d*/', '<coordinates>${1}4,${2}4', $kml);
+        $path = tempnam(sys_get_temp_dir(), 'kml');
+        file_put_contents($path, $kml);
+        $this->artisan('cameras:import', ['paths' => [$path]])->assertSuccessful();
+
+        // What MariaDB does to a decimal(9,6) column; SQLite keeps every digit.
+        foreach (Camera::all() as $camera) {
+            $this->assertSame([round($camera->lat, 6), round($camera->lng, 6)], [$camera->lat, $camera->lng]);
+        }
+        $this->artisan('cameras:import', ['paths' => [$path]])->expectsOutputToContain('updated: 0')->assertSuccessful();
+        $this->assertSame(0, CameraChange::count());
+        unlink($path);
     }
 
     public function test_bad_rows_are_counted_not_fatal(): void
