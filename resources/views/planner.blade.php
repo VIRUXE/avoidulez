@@ -45,7 +45,7 @@ $graph = [
         </ol>
 
         <div class="govuk-inset-text">
-            <p class="govuk-body"><strong>You may still have to pay.</strong> If your vehicle does not meet the ULEZ rules, the charge is due even if no camera sees you. <a class="govuk-link" href="https://tfl.gov.uk/modes/driving/check-your-vehicle/" rel="noopener">Check your number plate on the TfL website</a>.</p>
+            <p class="govuk-body"><strong>The charge is still owed.</strong> By law, a vehicle that does not meet the ULEZ standard and has no exemption owes the charge for every day it drives in the zone. TfL can only send a penalty when a camera reads the number plate, and there may be cameras we do not know about, including mobile ones. <a class="govuk-link" href="https://tfl.gov.uk/modes/driving/check-your-vehicle/" rel="noopener">Check your number plate on the TfL website</a>.</p>
             <p class="govuk-body">We can only avoid cameras we know about, and there may be others. <a class="govuk-link" href="{{ route('changes') }}">See what has changed on the map</a> or <a class="govuk-link" href="{{ route('submissions.create') }}">tell us about a camera</a>.</p>
         </div>
 

@@ -14,7 +14,7 @@
             <span class="govuk-warning-text__icon" aria-hidden="true">!</span>
             <strong class="govuk-warning-text__text">
                 <span class="govuk-visually-hidden">Warning</span>
-                If your vehicle does not meet the ULEZ rules, you must pay the charge when you drive in the zone, whether or not a camera sees you.
+                The charge is still owed. By law, a vehicle that does not meet the ULEZ standard and has no exemption owes the charge for every day it drives in the zone. TfL can only send a penalty when a camera reads the number plate, and there may be cameras we do not know about, including mobile ones.
             </strong>
         </div>
 

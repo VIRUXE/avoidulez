@@ -20,8 +20,8 @@ class PublicPagesTest extends TestCase
             ->assertSee('From September 2015')
             ->assertSee('historic tax class')
             ->assertSee('href="https://tfl.gov.uk/modes/driving/check-your-vehicle/"', false)
-            ->assertSee('The charge is still due for driving in the zone')
-            ->assertSee('Cars, motorbikes and vans up to 3.5 tonnes never pay it')
+            ->assertSee('owes the charge for every day it drives in the zone')
+            ->assertSee('Cars and motorbikes never pay it')
             ->assertSee('The cameras that check for LEZ also check for ULEZ');
     }
 
@@ -67,7 +67,8 @@ class PublicPagesTest extends TestCase
     public function test_about_says_the_charge_is_still_owed(): void
     {
         $this->get('/about')
-            ->assertSee('you must pay the charge when you drive in the zone, whether or not a camera sees you')
+            ->assertSee('owes the charge for every day it drives in the zone')
+            ->assertSee('TfL can only send a penalty when a camera reads the number plate')
             ->assertSee('crowd-sourced');
     }
 

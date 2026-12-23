@@ -139,7 +139,7 @@ test('an unknown error code still says something useful', () => {
 
 test('every result says the charge is still owed', () => {
     for (const r of [result(), result({ camerasPassed: [cam(1)] }), result({ disabledPassed: [cam(2, { status: 'destroyed' })] })]) {
-        assert.match(renderResult(r, { formatDate, aboutUrl: '/avoidulez/about' }), /If your vehicle does not meet the ULEZ rules, you still have to pay the charge, whether or not a camera sees you\./);
+        assert.match(renderResult(r, { formatDate, aboutUrl: '/avoidulez/about' }), /The charge is still owed\. By law, a vehicle that does not meet the ULEZ standard and has no exemption owes the charge for every day it drives in the zone\. TfL can only send a penalty when a camera reads the number plate/);
     }
     assert.match(renderResult(result(), { formatDate, aboutUrl: '/avoidulez/about' }), /href="\/avoidulez\/about"/);
 });

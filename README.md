@@ -7,8 +7,10 @@ check those reports before they reach the map.
 The route is worked out in the visitor's browser. The server only needs PHP,
 nginx and MariaDB.
 
-> Not affiliated with TfL or the UK government. The ULEZ charge is owed for
-> driving a non-compliant vehicle in the zone whether or not a camera sees it.
+> Not affiliated with TfL or the UK government. By law, a vehicle that does not
+> meet the ULEZ standard and has no exemption owes the charge for every day it
+> drives in the zone. TfL can only send a penalty when a camera reads the number
+> plate, and there may be cameras nobody has reported, including mobile ones.
 
 ## What you need
 

@@ -101,7 +101,7 @@ export function renderResult(result, { formatDate, aboutUrl = null, places = {} 
     }
 
     const more = aboutUrl ? ` <a class="govuk-link" href="${escapeHtml(aboutUrl)}">More about this</a>` : '';
-    parts.push(`<p class="govuk-body-s">If your vehicle does not meet the ULEZ rules, you still have to pay the charge, whether or not a camera sees you.${more}</p>`);
+    parts.push(`<p class="govuk-body-s">The charge is still owed. By law, a vehicle that does not meet the ULEZ standard and has no exemption owes the charge for every day it drives in the zone. TfL can only send a penalty when a camera reads the number plate, and there may be cameras we do not know about, including mobile ones.${more}</p>`);
 
     if (GOOGLE_MAPS_LINK) {
         parts.push(`

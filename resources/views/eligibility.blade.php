@@ -89,13 +89,13 @@
         <p class="govuk-body">There are more discounts, for example for some people on disability benefits. <a class="govuk-link" href="{{ $tflDiscounts }}" rel="noopener">See all ULEZ discounts and exemptions on the TfL website</a>.</p>
 
         <h2 class="govuk-heading-m">What about LEZ?</h2>
-        <p class="govuk-body">The Low Emission Zone (LEZ) is a separate charge, only for lorries, buses, coaches and other heavy vehicles. Cars, motorbikes and vans up to 3.5 tonnes never pay it. <a class="govuk-link" href="{{ $tflLez }}" rel="noopener">See who pays LEZ on the TfL website</a>.</p>
+        <p class="govuk-body">The Low Emission Zone (LEZ) is a separate charge for lorries, buses and coaches, and for older large vans and minibuses. Cars and motorbikes never pay it. <a class="govuk-link" href="{{ $tflLez }}" rel="noopener">See who pays LEZ on the TfL website</a>.</p>
         <p class="govuk-body">The cameras that check for LEZ also check for ULEZ, so the planner avoids them too. If your vehicle meets the ULEZ standard, you can drive past them without paying.</p>
 
         <h2 class="govuk-heading-m">Check your number plate to be sure</h2>
         <p class="govuk-body">Dates are only a guide: some older vehicles were built to the standard early, and a few newer ones were not. <a class="govuk-link" href="{{ $tflChecker }}" rel="noopener">Check your vehicle by its registration on the TfL website</a>. It is free.</p>
 
-        <p class="govuk-body">If your vehicle does not meet the standard, you can <a class="govuk-link" href="{{ route('planner') }}">plan a route</a> that passes as few known cameras as possible. The charge is still due for driving in the zone, whether or not a camera sees you.</p>
+        <p class="govuk-body">If your vehicle does not meet the standard, you can <a class="govuk-link" href="{{ route('planner') }}">plan a route</a> that passes as few known cameras as possible. The charge is still owed: by law, a vehicle that does not meet the ULEZ standard and has no exemption owes the charge for every day it drives in the zone. TfL can only send a penalty when a camera reads the number plate, and there may be cameras we do not know about, including mobile ones.</p>
     </div>
 </div>
 @endsection
