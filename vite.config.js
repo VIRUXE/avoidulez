@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/js/planner/main.js',
                 'resources/js/submissions/map-picker.js',
                 'resources/js/recheck/recheck.js',
+                'resources/js/eligibility/eligibility.js',
             ],
             refresh: true,
         }),

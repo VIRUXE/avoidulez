@@ -96,6 +96,7 @@
                 © <a class="govuk-link" href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>.
             </p>
             <ul class="app-footer__links govuk-body-s">
+                <li><a class="govuk-link" href="{{ route('eligibility') }}">Do you need to avoid ULEZ?</a></li>
                 <li><a class="govuk-link" href="{{ route('about') }}">About</a></li>
                 <li><a class="govuk-link" href="{{ route('privacy') }}">Privacy</a></li>
                 <li>This site is open source: <a class="govuk-link" href="{{ config('app.source_url') }}" rel="noopener">code on GitHub</a></li>

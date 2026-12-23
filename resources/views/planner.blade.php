@@ -36,6 +36,8 @@ $graph = [
     <div class="app-planner__panel">
         <h1 class="govuk-heading-l">Plan a route that avoids ULEZ cameras</h1>
 
+        <p class="govuk-body">Most petrol cars from 2006 and diesels from late 2015 do not pay the charge. <a class="govuk-link" href="{{ route('eligibility') }}">Check if you need to avoid ULEZ</a>.</p>
+
         <ol class="govuk-list govuk-list--number">
             <li>Enter where you are starting and where you are going. If either is outside Greater London, we pick the best road in.</li>
             <li>We plan a route past none of the cameras on our list, or the fewest if there is no other way.</li>

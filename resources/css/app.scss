@@ -75,7 +75,8 @@ $app-disabled: #6f777b;
 
     &__links {
         display: flex;
-        gap: govuk-spacing(4);
+        flex-wrap: wrap;
+        gap: govuk-spacing(2) govuk-spacing(4);
         margin: 0;
         padding: 0;
         list-style: none;
@@ -219,6 +220,104 @@ $app-disabled: #6f777b;
         color: inherit;
         margin-bottom: govuk-spacing(1);
     }
+}
+
+// Eligibility checker. Amber is the one colour the route panels do not use:
+// it means "depends on the vehicle".
+$app-unsure: #ffdd00;
+
+.app-result-panel--clear { background: #00703c; }
+.app-result-panel--liable { background: $app-avoid; }
+.app-result-panel--unsure {
+    background: $app-unsure;
+    color: $govuk-text-colour;
+}
+
+.app-result-panel:focus {
+    outline: $govuk-focus-width solid $govuk-focus-colour;
+    outline-offset: 0;
+}
+
+// A yellow outline would vanish on the amber panel.
+.app-result-panel--unsure:focus {
+    outline-color: $govuk-focus-text-colour;
+}
+
+.app-eligibility {
+    margin-bottom: govuk-spacing(7);
+    padding-bottom: govuk-spacing(2);
+    border-bottom: 1px solid $govuk-border-colour;
+
+    [hidden] { display: none; }
+}
+
+// The strip of registration years under a checker result.
+.app-years {
+    margin: govuk-spacing(5) 0 govuk-spacing(6);
+
+    &__bar {
+        position: relative;
+        display: flex;
+        height: 18px;
+        margin-top: 34px;
+    }
+
+    &__seg {
+        flex: none;
+        height: 100%;
+
+        &--liable { background: $app-avoid; }
+        &--unsure { background: $app-unsure; }
+        &--clear { background: #00703c; }
+    }
+
+    &__mark {
+        position: absolute;
+        top: -8px;
+        bottom: -8px;
+        width: 4px;
+        margin-left: -2px;
+        background: $govuk-text-colour;
+        animation: app-years-drop 0.35s ease-out both;
+    }
+
+    &__mark-label {
+        @include govuk-font($size: 16, $weight: bold);
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        padding-bottom: 2px;
+        white-space: nowrap;
+
+        &--start { left: 0; transform: none; }
+        &--end { left: auto; right: 0; transform: none; }
+    }
+
+    &__ticks {
+        @include govuk-font($size: 16);
+        position: relative;
+        height: 1.6em;
+        margin-top: 10px;
+        color: $govuk-secondary-text-colour;
+    }
+
+    &__tick {
+        position: absolute;
+        white-space: nowrap;
+
+        &--before { transform: translateX(calc(-100% - 4px)); }
+        &--after { transform: translateX(4px); }
+        &--end { transform: translateX(-100%); }
+    }
+}
+
+@keyframes app-years-drop {
+    from { transform: translateY(-12px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .app-years__mark { animation: none; }
 }
 
 .app-steps {

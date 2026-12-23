@@ -11,7 +11,25 @@ class PublicPagesTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['/', '/about', '/privacy', '/sign-in'];
+    private const PAGES = ['/', '/about', '/privacy', '/sign-in', '/do-i-need-to-avoid-ulez'];
+
+    public function test_eligibility_page_tells_people_who_does_not_pay(): void
+    {
+        $this->get(route('eligibility'))->assertOk()
+            ->assertSee('Do you need to avoid ULEZ?')
+            ->assertSee('From September 2015')
+            ->assertSee('historic tax class')
+            ->assertSee('href="https://tfl.gov.uk/modes/driving/check-your-vehicle/"', false)
+            ->assertSee('The charge is still due for driving in the zone')
+            ->assertSee('Cars, motorbikes and vans up to 3.5 tonnes never pay it')
+            ->assertSee('The cameras that check for LEZ also check for ULEZ');
+    }
+
+    public function test_the_planner_points_to_the_eligibility_check(): void
+    {
+        $this->get('/')->assertSee('href="'.route('eligibility').'"', false)
+            ->assertSee('Check if you need to avoid ULEZ');
+    }
 
     public function test_public_pages_load_with_the_required_footer(): void
     {

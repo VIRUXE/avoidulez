@@ -13,10 +13,11 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'planner')->name('planner');
 Route::view('/about', 'about')->name('about');
 Route::view('/privacy', 'privacy')->name('privacy');
+Route::view('/do-i-need-to-avoid-ulez', 'eligibility')->name('eligibility');
 
 Route::get('/sitemap.xml', fn () => response(
     '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n"
-    .collect(['planner', 'about', 'privacy'])->map(fn ($r) => '  <url><loc>'.e(route($r)).'</loc></url>')->implode("\n")
+    .collect(['planner', 'eligibility', 'about', 'privacy'])->map(fn ($r) => '  <url><loc>'.e(route($r)).'</loc></url>')->implode("\n")
     ."\n</urlset>\n",
     200,
     ['Content-Type' => 'application/xml']

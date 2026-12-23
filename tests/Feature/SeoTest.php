@@ -9,7 +9,7 @@ class SeoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PUBLIC_PAGES = ['/', '/about', '/privacy'];
+    private const PUBLIC_PAGES = ['/', '/about', '/privacy', '/do-i-need-to-avoid-ulez'];
 
     public function test_public_pages_are_indexable_with_canonical_and_description(): void
     {
@@ -32,8 +32,8 @@ class SeoTest extends TestCase
             $descriptions[] = $d[1];
             $titles[] = $t[1];
         }
-        $this->assertCount(3, array_unique($descriptions));
-        $this->assertCount(3, array_unique($titles));
+        $this->assertCount(count(self::PUBLIC_PAGES), array_unique($descriptions));
+        $this->assertCount(count(self::PUBLIC_PAGES), array_unique($titles));
         $this->assertStringContainsString('ULEZ camera route planner', $titles[0]);
     }
 
@@ -80,7 +80,7 @@ class SeoTest extends TestCase
         foreach (self::PUBLIC_PAGES as $page) {
             $this->assertStringContainsString('<loc>'.url($page).'</loc>', $xml);
         }
-        $this->assertSame(3, substr_count($xml, '<loc>'));
+        $this->assertSame(4, substr_count($xml, '<loc>'));
     }
 
     public function test_public_pages_have_one_h1_and_lang(): void
