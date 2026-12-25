@@ -113,4 +113,40 @@ class FeedUpdateParserTest extends TestCase
 
         $this->assertStringContainsString('#77', $mentions[0]->excerpt);
     }
+
+    public function test_a_coordinated_list_of_cameras_shares_its_status(): void
+    {
+        $text = 'ULEZ cameras 314 315 317 318 now livePlease note cameras #314 & #315 and #317 & #318 Ramsden area have been reported as LIVE this morning. The map has been updated with this information. See more';
+        $mentions = $this->parser()->parse($text, Carbon::parse('2026-12-25'));
+
+        $this->assertSame([314, 315, 317, 318], array_map(fn ($m) => $m->ref, $mentions));
+        $this->assertSame(['live', 'live', 'live', 'live'], array_map(fn ($m) => $m->status?->value, $mentions));
+        $this->assertSame('2026-12-25', $mentions[0]->observedAt?->toDateString());
+    }
+
+    public function test_plural_camera_lists_without_hashes_do_not_swallow_dates(): void
+    {
+        $mentions = $this->parser()->parse('ULEZ cameras 314 315 317 318 now live');
+        $this->assertSame([314, 315, 317, 318], array_map(fn ($m) => $m->ref, $mentions));
+        $this->assertSame(['live', 'live', 'live', 'live'], array_map(fn ($m) => $m->status?->value, $mentions));
+
+        $withDate = $this->parser()->parse('Cameras 12, 14 & 15, 18 Dec 2025 painted');
+        $this->assertSame([12, 14, 15], array_map(fn ($m) => $m->ref, $withDate));
+        $this->assertSame(['obscured', 'obscured', 'obscured'], array_map(fn ($m) => $m->status?->value, $withDate));
+    }
+
+    public function test_clause_boundaries_keep_statuses_with_their_own_camera(): void
+    {
+        $mentions = $this->parser()->parse('#314 is painted, #315 is cut');
+        $this->assertSame([314, 315], array_map(fn ($m) => $m->ref, $mentions));
+        $this->assertSame(['obscured', 'destroyed'], array_map(fn ($m) => $m->status?->value, $mentions));
+
+        $grouped = $this->parser()->parse('#101 & #102 painted, #103 cut down');
+        $this->assertSame([101, 102, 103], array_map(fn ($m) => $m->ref, $grouped));
+        $this->assertSame(['obscured', 'obscured', 'destroyed'], array_map(fn ($m) => $m->status?->value, $grouped));
+
+        $clarified = $this->parser()->parse('Update on #314 and #315: #314 is painted, #315 is cut down');
+        $this->assertSame([314, 315], array_map(fn ($m) => $m->ref, $clarified));
+        $this->assertSame(['obscured', 'destroyed'], array_map(fn ($m) => $m->status?->value, $clarified));
+    }
 }

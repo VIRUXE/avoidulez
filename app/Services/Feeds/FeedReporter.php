@@ -219,9 +219,10 @@ class FeedReporter
         ]);
 
         // Apply when the mode says so and the mention is unambiguous: a camera
-        // we know, or a position to place a new one on. An unknown camera
-        // number waits for a person whatever the mode.
-        $canApply = ($mode === 'apply' || $mode === 'auto')
+        // we know with an actual update (or explicit "still there" sighting),
+        // or a position to place a new one on. An unknown camera number or a
+        // bare mention with no state waits for a person.
+        $canApply = ($mode === 'apply' || ($mode === 'auto' && ($proposed !== [] || $mention->confirmedSeen)))
             && ($camera !== null || isset($proposed['lat']));
 
         if ($canApply) {

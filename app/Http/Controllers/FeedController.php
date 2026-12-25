@@ -41,19 +41,19 @@ class FeedController extends Controller
             'scanned_at' => ['nullable', 'date'],
             'posts' => ['present', 'array', 'max:25'],
             'posts.*.fb_id' => ['required', 'string', 'max:40'],
-            'posts.*.permalink' => ['nullable', 'url', 'max:500'],
+            'posts.*.permalink' => ['nullable', 'url', 'max:1000'],
             'posts.*.author' => ['nullable', 'string', 'max:120'],
             'posts.*.posted_at' => ['nullable', 'date'],
             'posts.*.text' => ['present', 'string', 'max:20000'],
             'posts.*.photos' => ['nullable', 'array', 'max:6'],
-            'posts.*.photos.*' => ['string', 'max:600'],
+            'posts.*.photos.*' => ['string', 'max:2048'],
             'posts.*.comments' => ['nullable', 'array', 'max:200'],
             'posts.*.comments.*.fb_id' => ['required', 'string', 'max:60'],
             'posts.*.comments.*.author' => ['nullable', 'string', 'max:120'],
             'posts.*.comments.*.posted_at' => ['nullable', 'date'],
             'posts.*.comments.*.text' => ['present', 'string', 'max:5000'],
             'posts.*.comments.*.photos' => ['nullable', 'array', 'max:6'],
-            'posts.*.comments.*.photos.*' => ['string', 'max:600'],
+            'posts.*.comments.*.photos.*' => ['string', 'max:2048'],
         ]);
 
         return response()->json($reporter->report($data, $data['mode'] ?? null));

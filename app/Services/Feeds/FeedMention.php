@@ -18,6 +18,8 @@ final class FeedMention
         public readonly ?Carbon $observedAt,
         /** A short slice of the original text, for the report note. */
         public readonly string $excerpt,
+        /** Whether the text explicitly confirmed the camera was seen unchanged ("still there"). */
+        public readonly bool $confirmedSeen = false,
     ) {
     }
 }

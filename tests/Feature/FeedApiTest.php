@@ -262,4 +262,40 @@ class FeedApiTest extends TestCase
         $this->assertSame(User::ROLE_ADMIN, $user->role);
         $this->assertSame(2, $user->submissions()->count());
     }
+
+    public function test_a_multi_camera_post_updates_every_camera_it_lists(): void
+    {
+        $c314 = Camera::factory()->create(['source_ref' => 314, 'status' => 'obscured']);
+        $c315 = Camera::factory()->create(['source_ref' => 315, 'status' => 'obscured']);
+        $c317 = Camera::factory()->create(['source_ref' => 317, 'status' => 'live']);
+        $c318 = Camera::factory()->create(['source_ref' => 318, 'status' => 'obscured']);
+
+        $post = $this->fbPost([
+            'fb_id' => '1475332214232783',
+            'text' => 'ULEZ cameras 314 315 317 318 now live Please note cameras #314 & #315 and #317 & #318 Ramsden area have been reported as LIVE this morning.',
+        ]);
+
+        $this->send($this->payload([$post]))
+            ->assertOk()
+            ->assertJsonPath('updates.applied', 4)
+            ->assertJsonPath('updates.pending', 0);
+
+        foreach ([$c314, $c315, $c317, $c318] as $camera) {
+            $this->assertSame('live', $camera->fresh()->status->value);
+        }
+    }
+
+    public function test_a_bare_camera_question_in_auto_mode_queues_for_review(): void
+    {
+        $camera = Camera::factory()->create(['source_ref' => 1234, 'status' => 'obscured', 'locally_modified' => false]);
+
+        $this->send($this->payload([$this->fbPost(['text' => 'Has anyone driven past #1234 near the roundabout?'])]))
+            ->assertOk()
+            ->assertJsonPath('updates.applied', 0)
+            ->assertJsonPath('updates.pending', 1);
+
+        $camera->refresh();
+        $this->assertSame('obscured', $camera->status->value);
+        $this->assertFalse($camera->locally_modified);
+    }
 }
